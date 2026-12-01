@@ -39,6 +39,29 @@ const RATE_WINDOW_MS = 60 * 60 * 1000;
 const RATE_MAX       = 5;
 const normalizeCode  = (c) => (c || '').toUpperCase().replace(/\s+/g, '');
 
+// ── Datos obligatorios ─────────────────────────────────────────────────────
+// La landing ya los exige paso a paso, pero el servidor es la última barrera:
+// una reserva sin estos datos no se guarda ni se envía a correos/calendario.
+const digits = (v) => v.replace(/\D/g, '');
+const REQUIRED_FIELDS = {
+  fechaViaje:   (v) => /^\d{4}-\d{2}-\d{2}$/.test(v),
+  horaViaje:    (v) => /^\d{1,2}:\d{2}/.test(v),
+  nombre:       (v) => v.length >= 2,
+  telefono:     (v) => digits(v).length >= 8,
+  correo:       (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
+  centroEvento: (v) => v.length >= 5,
+  destino:      (v) => v.length >= 5,
+  marcaModelo:  (v) => v.length >= 2,
+  patente:      (v) => v.replace(/[\s.-]/g, '').length >= 4,
+  transmision:  (v) => v.length > 0,
+  seguro:       (v) => v.length > 0,
+  personas:     (v) => v.length > 0,
+};
+/** Lista los campos obligatorios vacíos o inválidos. */
+const missingFields = (params) => Object.entries(REQUIRED_FIELDS)
+  .filter(([field, isValid]) => !isValid((params.get(field) || '').trim()))
+  .map(([field]) => field);
+
 // La landing envía este texto cuando no hay paradas; guardarlo haría que el panel lo cuente como una.
 const NO_STOP_PLACEHOLDER = 'sin parada adicional';
 const normalizeStops = (stops) => (stops.trim().toLowerCase() === NO_STOP_PLACEHOLDER ? '' : stops.trim());
@@ -65,6 +88,12 @@ module.exports = async function handler(req, res) {
   entry.count++;
   ipCounts.set(ip, entry);
   if (entry.count > RATE_MAX) return res.status(429).send('⛔');
+
+  const missing = missingFields(params);
+  if (missing.length) {
+    console.warn('Reserva rechazada por datos incompletos:', missing.join(', '));
+    return res.status(422).send(`⚠ Faltan datos: ${missing.join(', ')}`);
+  }
 
   const rawCode     = normalizeCode(params.get('codigoDescuento') || '');
   const discountPct = DISCOUNT_CODES[rawCode] || 0;

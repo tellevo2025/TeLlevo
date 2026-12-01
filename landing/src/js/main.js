@@ -5,6 +5,8 @@
 
 // Endpoint de reserva: Vercel serverless function (oculta la URL del AppScript al cliente).
 const SUBMIT_ENDPOINT = '/api/reserva';
+// Se activa solo al aceptar los términos; cualquier otro envío del formulario se ignora.
+let submitConfirmed = false;
 const FORM_TOKEN = '%%FORM_TOKEN%%'; // inyectado en build desde variable de entorno
 
 // ─── NAVBAR ───────────────────────────────────────────────────────────────────
@@ -80,9 +82,10 @@ const initModal = () => {
   // Cancelar: cierra sin enviar
   cancelBtn?.addEventListener('click', close);
 
-  // Aceptar: cierra modal y envía el formulario
+  // Aceptar: cierra modal y envía el formulario (único camino válido para enviar)
   acceptBtn?.addEventListener('click', () => {
     close();
+    submitConfirmed = true;
     document.getElementById('booking-form').requestSubmit();
   });
 
@@ -226,7 +229,7 @@ const stepValidators = {
     };
     Object.entries(checks).forEach(([id, msg]) => {
       const el = document.getElementById(id);
-      if (!el.value.trim()) {
+      if (el.value.trim().length < 5) {
         document.getElementById(`${id}-error`).textContent = msg;
         el.classList.add('form-group__input--invalid');
         ok = false;
@@ -250,7 +253,7 @@ const stepValidators = {
     let ok = true;
     const checks = {
       nombre:   { msg: 'Ingresa tu nombre completo.',    test: v => v.trim().length >= 2 },
-      telefono: { msg: 'Ingresa tu número de teléfono.', test: v => v.trim().length >= 7 },
+      telefono: { msg: 'Ingresa tu número de teléfono.', test: v => v.replace(/\D/g, '').length >= 8 },
       correo:   { msg: 'Ingresa un correo válido.',       test: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) },
     };
     Object.entries(checks).forEach(([id, { msg, test }]) => {
@@ -366,6 +369,8 @@ const sendReservation = async (data) => {
     const res  = await fetch(SUBMIT_ENDPOINT, { method: 'POST', body: params, redirect: 'follow' });
     const text = await res.text().then(t => t.trim());
     if (text.startsWith('⛔')) return '⛔';
+    // El servidor rechazó la reserva por datos incompletos: no se guardó nada.
+    if (res.status === 422 || text.startsWith('⚠')) return '⚠';
     // Cualquier otra respuesta (✅ o ❌ post-guardado) se trata como éxito
     // porque el AppScript guarda en el sheet antes de cualquier error secundario
     return '✅';
@@ -518,9 +523,35 @@ const resetForm = () => {
   goToStep(1);
 };
 
+/**
+ * Revisa los 4 pasos antes de enviar. Si alguno está incompleto, vuelve a ese paso
+ * y muestra sus errores: así ninguna reserva sale sin fecha, datos o vehículo.
+ * @returns {boolean} true si todos los pasos están completos.
+ */
+const validateAllSteps = () => {
+  const failed = [1, 2, 3, 4].find((step) => !stepValidators[step]());
+  if (!failed) return true;
+  goToStep(failed);
+  const firstErr = document.querySelector('.form-step:not([hidden]) .form-group__input--invalid, .form-step:not([hidden]) [role="alert"]:not(:empty)');
+  firstErr?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return false;
+};
+
 const initForm = () => {
-  document.getElementById('booking-form').addEventListener('submit', async e => {
+  const form = document.getElementById('booking-form');
+
+  // Enter en un campo (por ejemplo al elegir una dirección sugerida por Google) no debe
+  // enviar la reserva: el formulario tiene un botón de envío oculto y el navegador lo usaría.
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+  });
+
+  form.addEventListener('submit', async e => {
     e.preventDefault();
+    // Solo se envía desde "Acepto" en el modal de términos, y con todos los pasos completos.
+    if (!submitConfirmed) return;
+    submitConfirmed = false;
+    if (!validateAllSteps()) return;
     setLoading(true);
     // Honeypot: si está lleno, es un bot — no enviar
     if (document.getElementById('_hp')?.value) {

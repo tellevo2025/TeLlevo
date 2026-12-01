@@ -298,6 +298,29 @@ const initHeroParallax = () => {
   });
 };
 
+// ─── ACCESO FIJO AL COTIZADOR (CELULAR) ────────────────────────────────────────
+/**
+ * Muestra el botón "Cotizar mi viaje" cuando el hero ya quedó atrás, y lo esconde
+ * mientras el visitante está en el cotizador o en el formulario de reserva.
+ */
+const initQuoteDock = () => {
+  const dock = document.querySelector('.quote-dock');
+  const hero = document.querySelector('.hero');
+  const targets = ['#cotizar', '#reserva'].map((sel) => document.querySelector(sel)).filter(Boolean);
+  if (!dock || !hero) return;
+
+  const inView = new Map();
+  const update = () => {
+    const show = !inView.get(hero) && !targets.some((t) => inView.get(t));
+    dock.classList.toggle('quote-dock--visible', show);
+  };
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => inView.set(entry.target, entry.isIntersecting));
+    update();
+  }, { threshold: 0.05 });
+  [hero, ...targets].forEach((el) => observer.observe(el));
+};
+
 // ─── COTIZADOR: EL AUTO ACELERA AL CALCULAR ───────────────────────────────────
 const COT_DRIVE_MS = 1800;
 
@@ -318,6 +341,7 @@ const initCotizadorCar = () => {
 document.addEventListener('DOMContentLoaded', () => {
   initOffscreenPause();
   initHeroParallax();
+  initQuoteDock();
   initCotizadorCar();
   initStepsProgress();
 });
