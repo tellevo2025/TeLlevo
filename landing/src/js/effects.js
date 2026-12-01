@@ -240,11 +240,14 @@ const initStepsProgress = () => {
   let ticking = false;
   const update = () => {
     ticking = false;
+    // Primero se leen todas las medidas y después se escribe: así no se fuerza un cálculo
+    // de diseño extra en cada cuadro del scroll.
     const rect = list.getBoundingClientRect();
+    const trackWidth = track.offsetWidth;
     const viewport = window.innerHeight;
     const progress = Math.min(1, Math.max(0, (viewport * 0.85 - rect.top) / (viewport * 0.6)));
     list.style.setProperty('--steps-progress', progress.toFixed(3));
-    list.style.setProperty('--steps-width', `${track.offsetWidth}px`);
+    list.style.setProperty('--steps-width', `${trackWidth}px`);
     const lastIndex = Math.max(1, steps.length - 1);
     steps.forEach((step, i) => step.classList.toggle('step--lit', progress > 0 && progress >= i / lastIndex - 0.001));
   };
@@ -267,10 +270,27 @@ const initStepsProgress = () => {
 const initOffscreenPause = () => {
   if (!('IntersectionObserver' in window)) return;
   const scopes = document.querySelectorAll('.hero, main > section, .footer, .booking-loading');
+  const visible = new Set();
   const observer = new IntersectionObserver((entries) => {
-    entries.forEach(({ target, isIntersecting }) => target.classList.toggle('is-offscreen', !isIntersecting));
+    entries.forEach(({ target, isIntersecting }) => {
+      target.classList.toggle('is-offscreen', !isIntersecting);
+      if (isIntersecting) visible.add(target);
+      else visible.delete(target);
+    });
   }, { rootMargin: '120px 0px' });
   scopes.forEach(scope => observer.observe(scope));
+
+  // Mientras se hace scroll, también se pausan las secciones visibles (solo esas: marcar toda
+  // la página obligaría a recalcular miles de elementos). Al soltar, siguen donde quedaron.
+  let timer = 0;
+  window.addEventListener('scroll', () => {
+    if (!timer) visible.forEach((scope) => scope.classList.add('is-scrolling'));
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = 0;
+      document.querySelectorAll('.is-scrolling').forEach((scope) => scope.classList.remove('is-scrolling'));
+    }, 180);
+  }, { passive: true });
 };
 
 // ─── HERO: PROFUNDIDAD CON EL MOUSE ───────────────────────────────────────────

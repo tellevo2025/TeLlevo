@@ -15,9 +15,15 @@ const initNavbar = () => {
   const toggle  = navbar.querySelector('.navbar__toggle');
   const mobileMenu = document.getElementById('mobile-menu');
 
-  window.addEventListener('scroll', () => {
-    navbar.classList.toggle('navbar--scrolled', window.scrollY > 20);
-  }, { passive: true });
+  let scrolled = null;
+  const syncNavbar = () => {
+    const now = window.scrollY > 20;
+    if (now === scrolled) return;
+    scrolled = now;
+    navbar.classList.toggle('navbar--scrolled', now);
+  };
+  window.addEventListener('scroll', syncNavbar, { passive: true });
+  syncNavbar();
 
   toggle.addEventListener('click', () => {
     const open = toggle.getAttribute('aria-expanded') === 'true';
