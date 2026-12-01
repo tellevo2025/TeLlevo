@@ -1856,21 +1856,45 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
 /* ==========================================
    23. MASCOTA TELLEVO Y RESERVA DESTACADA
 ========================================== */
-/* La llanta de la marca reemplaza al chofer dibujado. Cada pose tiene su propio movimiento:
-   saluda (balanceo), pulgar arriba (rebote) y salto (brinco con aplastamiento). */
-.tl-mascot { transform-box: fill-box; transform-origin: 50% 100%; }
-.tl-mascot--wave { animation: mascotWave 2.6s ease-in-out infinite; }
-.tl-mascot--bob  { animation: mascotBob 1.8s ease-in-out infinite; }
-.tl-mascot--hop  { animation: mascotHop 1.4s cubic-bezier(.3, 0, .3, 1) infinite; }
-.svc-team__member--2 .tl-mascot { animation-delay: -.6s; }
-.svc-team__member--3 .tl-mascot { animation-delay: -.3s; }
-@keyframes mascotWave { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-@keyframes mascotBob  { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
-@keyframes mascotHop {
-  0%, 100% { transform: translateY(0) scale(1.06, .94); }
-  15%      { transform: translateY(0) scale(.96, 1.04); }
-  45%      { transform: translateY(-16%) scale(1, 1); }
-  75%      { transform: translateY(0) scale(1.08, .92); }
+/* ── Tellevín: articulaciones ──
+   Lee las variables de las escenas (--tl-leg, --tl-arm, --tl-arm-back, --tl-cap, --tl-bob):
+   cualquier animación que movía al chofer mueve ahora a Tellevín. Reposo: brazos abiertos. */
+@property --tv-tophat { syntax: '<number>'; inherits: true; initial-value: 0; }
+.tv-arm-l, .tv-arm-r, .tv-elbow-l, .tv-elbow-r,
+.tv-leg-l, .tv-leg-r, .tv-knee-l, .tv-knee-r, .tv-eyes { transform-box: view-box; transform-origin: 0 0; }
+.tv-arm-l   { transform: rotate(calc(26deg - var(--tl-arm-back))); }
+.tv-elbow-l { transform: rotate(calc(-14deg + var(--tl-arm-back) * .3)); }
+.tv-arm-r   { transform: rotate(calc(-26deg + var(--tl-arm))); }
+.tv-elbow-r { transform: rotate(calc(14deg + var(--tl-arm) * .28)); }
+.tv-leg-l   { transform: rotate(calc(4deg + var(--tl-leg))); }
+.tv-knee-l  { transform: rotate(calc(var(--tl-leg) * -.45)); }
+.tv-leg-r   { transform: rotate(calc(-4deg - var(--tl-leg))); }
+.tv-knee-r  { transform: rotate(calc(var(--tl-leg) * .45)); }
+.tv-rig     { transform: translateY(calc(var(--tl-bob) * 4)); }
+.tv-eyes    { animation: tvBlink 4.2s infinite; }
+.tv-cap {
+  transform-box: fill-box; transform-origin: 15% 100%;
+  transform: translateY(calc(var(--tl-cap) * -7px)) rotate(calc(var(--tl-cap) * -16deg));
+  opacity: calc(1 - var(--tv-tophat));
+}
+.tv-tophat { opacity: var(--tv-tophat); }
+@keyframes tvBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+
+/* Tellevín en cada escena. Las escenas de servicios ya lo hacen caminar, marchar, atrapar la
+   llave y saludar con la gorra; aquí se suman la espera (balanceo) y la celebración. */
+.tv--novio { --tv-tophat: 1; }
+.steps-section__chauffeur, .google-reviews__chauffeur, .section-emblem__chauffeur, .wedding-art__chauffeur {
+  animation: tlCapTip 4.5s ease-in-out infinite, tvIdle 2.2s ease-in-out infinite;
+}
+.success-seal__chauffeur { animation: tvCheer 1.1s ease-in-out infinite; }
+.booking-progress__mascot { animation: tvIdle 2.2s ease-in-out infinite, tlCapTip 5s ease-in-out infinite; }
+@keyframes tvIdle {
+  0%, 100% { --tl-arm-back: -8deg; --tl-bob: 0px; }
+  50%      { --tl-arm-back: 10deg; --tl-bob: -1px; }
+}
+@keyframes tvCheer {
+  0%, 100% { --tl-arm: -150deg; --tl-arm-back: -130deg; --tl-leg: 0deg; --tl-bob: 0px; }
+  50%      { --tl-arm: -120deg; --tl-arm-back: -150deg; --tl-leg: 14deg; --tl-bob: -4px; }
 }
 
 /* Formulario de reserva: tarjeta con borde dorado, brillo que la recorre y el paso activo
@@ -1912,7 +1936,7 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
   pointer-events: none;
 }
 .booking-progress__mascot { width: 62px; height: 66px; overflow: visible; }
-.booking-progress__guide--hop .booking-progress__mascot { animation: guideHop .7s cubic-bezier(.3, 0, .3, 1); }
+.booking-progress__guide--hop .booking-progress__mascot { animation: guideHop .7s cubic-bezier(.3, 0, .3, 1), tvCheer .7s ease-in-out; }
 .booking-progress__bubble {
   position: relative;
   margin-bottom: 6px;
@@ -1943,7 +1967,8 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
 @keyframes bubbleSwap { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tl-mascot, .booking-progress__step--active .booking-progress__num,
+  .tv-eyes, .steps-section__chauffeur, .google-reviews__chauffeur, .section-emblem__chauffeur, .wedding-art__chauffeur,
+  .success-seal__chauffeur, .booking-progress__mascot, .booking-progress__step--active .booking-progress__num,
   .booking-form--spotlight .form-step::before, .booking-progress__guide--hop .booking-progress__mascot,
   .booking-progress__bubble--swap { animation: none; }
   .booking-progress__guide { transition: none; }

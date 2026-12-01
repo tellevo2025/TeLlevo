@@ -456,6 +456,79 @@ async function start() {
   };
   cabin.add(makeSeat(-0.4), makeSeat(0.42));
 
+  // ── Tellevín, la mascota: asomado sobre el asiento del copiloto, mira hacia atrás y saluda ──
+  const tellevinFace = canvasTexture(THREE, 256, 256, (ctx, w, h) => {
+    const cx = w / 2; const cy = h / 2;
+    const rim = ctx.createRadialGradient(cx - 40, cy - 44, 10, cx, cy, 128);
+    rim.addColorStop(0, '#FFEDB0'); rim.addColorStop(0.5, '#E9BE58'); rim.addColorStop(1, '#A57A26');
+    ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(cx, cy, 127, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0D1730';
+    [38, 90, 142, 200, 340].forEach((deg) => {
+      const a0 = (deg - 15) * Math.PI / 180; const a1 = (deg + 15) * Math.PI / 180;
+      ctx.beginPath(); ctx.arc(cx, cy, 120, a0, a1); ctx.arc(cx, cy, 92, a1, a0, true); ctx.closePath(); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(232,154,85,.55)';
+    [-68, 68].forEach((dx) => { ctx.beginPath(); ctx.ellipse(cx + dx, cy, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); });
+    [-40, 40].forEach((dx) => {
+      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#5A3E14'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(cx + dx, cy - 46, 25, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7A4A22'; ctx.beginPath(); ctx.arc(cx + dx + 3, cy - 41, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#140C06'; ctx.beginPath(); ctx.arc(cx + dx + 3, cy - 40, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(cx + dx + 8, cy - 47, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1B3570'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx + dx - 22, cy - 92); ctx.quadraticCurveTo(cx + dx, cy - 110, cx + dx + 22, cy - 92); ctx.stroke();
+    });
+    ctx.fillStyle = '#5E1C12';
+    ctx.beginPath(); ctx.moveTo(cx - 50, cy + 2); ctx.quadraticCurveTo(cx, cy + 74, cx + 50, cy + 2); ctx.quadraticCurveTo(cx, cy + 20, cx - 50, cy + 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(cx - 42, cy + 6); ctx.quadraticCurveTo(cx, cy + 22, cx + 42, cy + 6); ctx.lineTo(cx + 38, cy + 14); ctx.quadraticCurveTo(cx, cy + 28, cx - 38, cy + 14); ctx.fill();
+    ctx.fillStyle = '#E0605A'; ctx.beginPath(); ctx.ellipse(cx, cy + 46, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  const tvRubber = new THREE.MeshPhysicalMaterial({ color: 0x23468f, roughness: 0.55, sheen: 0.6, sheenColor: 0x8fb0f0 });
+  const tvLimb = new THREE.MeshPhysicalMaterial({ color: 0x2f5bb4, roughness: 0.45, sheen: 0.5, sheenColor: 0x9fbdf2 });
+  const tellevin = new THREE.Group();
+  tellevin.position.set(0.46, 1.36, 0.52);
+  tellevin.rotation.y = -0.12;
+  cabin.add(tellevin);
+  const tvBody = new THREE.Group();
+  tellevin.add(tvBody);
+  tvBody.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.036, 20, 64), tvRubber));
+  const tvRim = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.03, 48), [
+    M.goldMetal,
+    new THREE.MeshStandardMaterial({ map: tellevinFace, roughness: 0.4, metalness: 0.15, emissiveMap: tellevinFace, emissive: 0xffffff, emissiveIntensity: 0.55 }),
+    M.goldMetal,
+  ]);
+  tvRim.rotation.x = Math.PI / 2;
+  tvRim.rotation.y = Math.PI / 2;   // deja la cara derecha mirando a la cámara
+  tvBody.add(tvRim);
+  // Gorra de chofer con banda dorada
+  const tvCap = new THREE.Group();
+  tvCap.position.set(0, 0.178, 0);
+  tvCap.rotation.z = 0.12;
+  tvBody.add(tvCap);
+  const tvCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.05, 32), M.cap);
+  tvCrown.position.y = 0.03; tvCap.add(tvCrown);
+  const tvCapTop = new THREE.Mesh(new THREE.SphereGeometry(0.105, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.cap);
+  tvCapTop.scale.set(1, 0.32, 1); tvCapTop.position.y = 0.055; tvCap.add(tvCapTop);
+  const tvBand = new THREE.Mesh(new THREE.TorusGeometry(0.093, 0.009, 8, 32), M.goldMetal);
+  tvBand.rotation.x = Math.PI / 2; tvBand.position.y = 0.012; tvCap.add(tvBand);
+  const tvVisor = new THREE.Mesh(new THREE.SphereGeometry(0.08, 24, 8, 0, Math.PI, 0, Math.PI / 2), M.cap);
+  tvVisor.scale.set(1, 0.12, 0.9); tvVisor.rotation.y = -Math.PI / 2; tvVisor.position.set(0, 0.006, 0.05); tvCap.add(tvVisor);
+  // Brazos: el derecho saluda, el izquierdo se apoya en el respaldo
+  const makeTvArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.18, 0.0, 0);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.12, 6, 12), tvLimb);
+    arm.position.y = 0.08; shoulder.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), tvLimb);
+    hand.position.y = 0.17; hand.scale.set(1, 1.1, 0.8); shoulder.add(hand);
+    tvBody.add(shoulder);
+    return shoulder;
+  };
+  const tvWaveArm = makeTvArm(1);
+  const tvRestArm = makeTvArm(-1);
+  tvRestArm.rotation.z = 2.5;
+
   // El chofer (de espaldas): proporciones de personaje animado
   const driver = new THREE.Group();
   driver.position.set(-0.4, 0, 0.36);
@@ -595,6 +668,11 @@ async function start() {
     head.rotation.y = -glance * 0.35;
     head.rotation.z = Math.sin(t * 0.8) * 0.02;
     tagPivot.rotation.z = Math.sin(t * 1.9) * 0.18 + Math.sin(t * 1.1) * 0.06;
+    // Tellevín: balanceo, saludo con el brazo y un pequeño rebote
+    tvWaveArm.rotation.z = -0.5 + Math.sin(t * 6) * 0.45;
+    tvBody.rotation.z = Math.sin(t * 1.6) * 0.06;
+    tvBody.position.y = Math.abs(Math.sin(t * 2.2)) * 0.012;
+    tellevin.rotation.y = -0.12 + Math.sin(t * 0.7) * 0.08;
     tagPivot.rotation.x = Math.sin(t * 1.3) * 0.08;
     starField.material.opacity = 0.7 + Math.sin(t * 2) * 0.15;
 
