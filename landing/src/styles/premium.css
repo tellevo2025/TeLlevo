@@ -1090,9 +1090,10 @@ a.google-review__name:hover { color: var(--color-gold-bright); }
   text-align: center;
 }
 .hero__content > * { animation: riseIn .9s var(--ease-out-expo) both; }
-.hero__subtitle { animation-delay: .55s; }
-.hero__actions  { animation-delay: .7s; }
-.hero__stats    { animation-delay: .85s; }
+.hero__subtitle { animation-delay: .25s; }
+/* Los botones de reservar y cotizar están visibles desde el primer instante. */
+.hero__actions  { animation: none; }
+.hero__stats    { animation-delay: .35s; }
 
 .hero__eyebrow {
   display: inline-flex; align-items: center; gap: var(--space-2);
@@ -1740,7 +1741,7 @@ a.google-review__name:hover { color: var(--color-gold-bright); }
 }
 
 /* Mientras carga, la entrada del hero espera: así se ve completa al aparecer la página. */
-body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state: paused; }
+body:has(> .page-loader:not(.page-loader--done)) .hero__title * { animation-play-state: paused; }
 
 /* En la reserva: el mismo logo, más chico, mientras se envía la solicitud. */
 .brand-loader--compact { width: min(190px, 56vw); margin-bottom: var(--space-2); }
@@ -1866,8 +1867,6 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
 .tl-mascot--wave { animation: mascotWave 2.6s ease-in-out infinite; }
 .tl-mascot--bob  { animation: mascotBob 1.8s ease-in-out infinite; }
 .tl-mascot--hop  { animation: mascotHop 1.4s cubic-bezier(.3, 0, .3, 1) infinite; }
-.svc-team__member--2 .tl-mascot { animation-delay: -.6s; }
-.svc-team__member--3 .tl-mascot { animation-delay: -.3s; }
 .steps-section__chauffeur, .google-reviews__chauffeur, .section-emblem__chauffeur,
 .wedding-art__chauffeur, .success-seal__chauffeur, .booking-progress__mascot { animation: none; }
 @keyframes mascotWave { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }

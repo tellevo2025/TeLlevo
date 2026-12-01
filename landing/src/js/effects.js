@@ -28,8 +28,8 @@ const initPageLoader = () => {
 
   // Los tiempos corren desde que el script toma el control, no desde que se pidió la página:
   // en una conexión lenta el logo alcanzaba a verse solo un instante.
-  const MIN_MS = prefersReducedMotion() ? 400 : 1700;
-  const MAX_MS = 3500;
+  const MIN_MS = prefersReducedMotion() ? 300 : 1100;
+  const MAX_MS = 2500;
   const shownAt = performance.now();
   let finished = false;
 
