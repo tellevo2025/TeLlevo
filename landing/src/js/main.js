@@ -1315,6 +1315,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initHoras();
   initSteps();
   moveBookingGuide(1);
+  // Las fuentes cambian el ancho del globo: se vuelve a ubicar cuando la página termina de cargar.
+  window.addEventListener('load', () => moveBookingGuide(Number(document.querySelector('.booking-progress__step--active')?.dataset.step) || 1), { once: true });
   window.addEventListener('resize', () => {
     const active = document.querySelector('.booking-progress__step--active');
     moveBookingGuide(Number(active?.dataset.step) || 1);

@@ -1973,3 +1973,135 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
   .booking-progress__bubble--swap { animation: none; }
   .booking-progress__guide { transition: none; }
 }
+
+/* ==========================================
+   24. ACABADO PREMIUM — cotizador, reserva y ritmo general
+========================================== */
+/* Menos es más: nada pulsa ni titila; el dorado queda para los detalles y la acción principal.
+   Las tarjetas son vidrio oscuro con un filo dorado fino y sombra profunda. */
+:root {
+  --premium-card: linear-gradient(180deg, rgba(20, 36, 66, .78) 0%, rgba(9, 18, 36, .92) 100%);
+  --premium-edge: rgba(201, 168, 76, .22);
+  --premium-shadow: 0 40px 90px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+  --premium-field: rgba(4, 10, 22, .55);
+  --premium-field-edge: rgba(232, 234, 240, .12);
+}
+
+/* Sin pulsos ni brillos permanentes */
+.hero__cta, .service-card--wedding, .cotizador__calc-btn,
+.booking-progress__step--active .booking-progress__num,
+.booking-form--spotlight .form-step::before { animation: none; }
+.booking-form--spotlight .form-step::before { content: none; }
+.btn--primary { box-shadow: 0 10px 24px rgba(201, 168, 76, .18); }
+.btn--primary:hover { box-shadow: 0 14px 34px rgba(201, 168, 76, .3); }
+.btn--lg { padding: 15px 34px; letter-spacing: .01em; }
+.service-card--wedding { box-shadow: 0 30px 70px rgba(0, 0, 0, .45); }
+
+/* ── Tarjetas del cotizador y de la reserva ── */
+.cotizador__card,
+.booking-form--spotlight .form-step {
+  position: relative;
+  padding: clamp(24px, 4vw, 44px);
+  border: 1px solid var(--premium-edge);
+  border-radius: 22px;
+  background: var(--premium-card);
+  box-shadow: var(--premium-shadow);
+}
+.cotizador__card:focus-within,
+.booking-form--spotlight .form-step:focus-within { box-shadow: var(--premium-shadow); border-color: rgba(201, 168, 76, .38); }
+.cotizador__card::before {
+  top: -1px; left: 18%; right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+}
+
+/* Títulos de paso: tipografía de marca en marfil, con "Paso X de 4" encima */
+.booking-form--spotlight .form-step__title {
+  margin-bottom: var(--space-5); padding-bottom: 0;
+  border-bottom: 0;
+  font-size: clamp(1.4rem, 2.6vw, 1.75rem); font-weight: 600;
+  color: var(--color-white); text-shadow: none;
+}
+.booking-form--spotlight .form-step__title::before {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-body); font-size: .72rem; font-weight: 600;
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--color-gold);
+}
+.form-step[data-step="1"] .form-step__title::before { content: "Paso 1 de 4"; }
+.form-step[data-step="2"] .form-step__title::before { content: "Paso 2 de 4"; }
+.form-step[data-step="3"] .form-step__title::before { content: "Paso 3 de 4"; }
+.form-step[data-step="4"] .form-step__title::before { content: "Paso 4 de 4"; }
+
+/* Campos: más aire, etiqueta discreta en versalitas, foco con anillo suave */
+.cotizador__card .form-group__label,
+.booking-form .form-group__label {
+  font-size: .74rem; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(232, 234, 240, .72);
+}
+.cotizador__card .form-group__input,
+.booking-form .form-group__input {
+  min-height: 54px;
+  padding: 14px 18px;
+  border: 1px solid var(--premium-field-edge);
+  border-radius: 14px;
+  font-size: 1rem;
+  background-color: var(--premium-field);
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.cotizador__card .form-group__input:hover,
+.booking-form .form-group__input:hover { border-color: rgba(232, 234, 240, .22); }
+.cotizador__card .form-group__input:focus,
+.booking-form .form-group__input:focus {
+  border-color: var(--color-gold);
+  background-color: rgba(4, 10, 22, .8);
+  box-shadow: 0 0 0 4px rgba(201, 168, 76, .12);
+}
+.form-group__hint { font-size: .78rem; color: rgba(136, 146, 164, .9); }
+.form-step__nav { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid rgba(232, 234, 240, .06); }
+
+/* Paradas: fila discreta entre origen y destino */
+.parada-section { margin: calc(var(--space-1) * -1) 0 var(--space-4); }
+.parada-section .form-group { margin-bottom: 0; }
+.parada-toggle {
+  padding: 12px 16px;
+  border: 1px dashed rgba(201, 168, 76, .28);
+  border-radius: 14px;
+  background: rgba(201, 168, 76, .04);
+}
+
+/* Pasos del cotizador: números finos, sin brillo */
+.cotizador__steps { border-bottom-color: rgba(232, 234, 240, .08); color: rgba(232, 234, 240, .78); letter-spacing: .02em; }
+.cot-step {
+  width: 22px; height: 22px;
+  border: 1px solid var(--color-gold);
+  color: var(--color-gold);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Progreso de la reserva: compacto y centrado */
+.booking-progress { max-width: 620px; margin-left: auto; margin-right: auto; padding-top: 112px; }
+.booking-progress__num {
+  width: 32px; height: 32px;
+  border-width: 1px;
+  font-size: .8rem;
+  background: transparent;
+  border-color: rgba(232, 234, 240, .2);
+}
+.booking-progress__step--active .booking-progress__num { box-shadow: 0 0 0 5px rgba(201, 168, 76, .14); }
+.booking-progress__line { height: 1px; margin-bottom: 24px; background: rgba(232, 234, 240, .12); }
+.booking-progress__label { font-size: .66rem; letter-spacing: .14em; }
+
+/* Globo de Tellevín: vidrio oscuro con filo dorado */
+.booking-progress__bubble {
+  border-color: rgba(201, 168, 76, .45);
+  color: var(--color-gold-pale);
+  background: rgba(9, 18, 36, .92);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .4);
+  font-weight: 500; letter-spacing: .01em;
+}
+.booking-progress__bubble::after { background: rgba(9, 18, 36, .92); border-right: 1px solid rgba(201, 168, 76, .45); border-bottom: 1px solid rgba(201, 168, 76, .45); }
+.booking-progress__mascot { width: 70px; height: 76px; }
