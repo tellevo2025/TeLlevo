@@ -776,6 +776,7 @@ const DISCOUNT_CODES = {
   'SLIER':                   10,
   'GERMAINE&CHRISTOPHER':    10,
   'HERNAN&CLAUDIO':          10,
+  'FELIPE&MARCELA':          10,
 };
 const normalizeCode = (c) => c.toUpperCase().replace(/\s+/g, '');
 
