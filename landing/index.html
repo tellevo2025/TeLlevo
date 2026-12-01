@@ -32,6 +32,8 @@
   <!-- Pantalla de carga: el logo de la barra con el volante girando. effects.js la retira
        al cargar la página; si el JS fallara, el CSS la oculta sola a los 6 s. -->
   <div class="page-loader" role="status" aria-live="polite">
+    <div class="page-loader__stack">
+    <img class="page-loader__mascot" src="src/assets/mascota-saluda.webp" alt="" width="105" height="108" decoding="async" aria-hidden="true">
     <div class="brand-loader">
       <svg class="brand-loader__wordmark" viewBox="0 0 230 100" aria-hidden="true">
         <defs>
@@ -85,6 +87,7 @@
           <circle r="4.8" fill="url(#loader-gold)"/>
         </g>
       </svg>
+    </div>
     </div>
     <span class="visually-hidden">Cargando TeLlevo…</span>
   </div>
@@ -1747,6 +1750,7 @@
               </g>
             </svg>
           </div>
+          <img class="booking-loading__mascot" src="src/assets/mascota-salta.webp" alt="" width="99" height="82" decoding="async" loading="lazy" aria-hidden="true">
           <p class="booking-loading__text" id="booking-loading-text">Recibiendo tu solicitud…</p>
           <div class="booking-loading__steps" aria-hidden="true">
             <span class="booking-loading__dot"></span>
@@ -1866,6 +1870,7 @@
         </div>
 
         <header class="faq__header">
+          <img class="deco-mascot deco-mascot--faq" src="src/assets/mascota-pulgar.webp" alt="" width="92" height="109" decoding="async" loading="lazy" aria-hidden="true">
           <p class="section-eyebrow">Preguntas frecuentes</p>
           <h2 class="section-title" id="faq-title">Todo lo que necesitas saber</h2>
           <p class="section-subtitle">Resolvemos tus dudas antes de que las tengas.</p>
@@ -2021,7 +2026,7 @@
         <text class="tl-logo__tagline" x="89" y="91.5" fill="url(#logo-text-footer)">Choferes de reemplazo</text>
       </svg>
         </a>
-        <p class="footer__tagline">Llega seguro. Nosotros manejamos.</p>
+        <p class="footer__tagline"><img class="footer__mascot" src="src/assets/mascota-saluda.webp" alt="" width="52" height="54" decoding="async" loading="lazy" aria-hidden="true">Llega seguro. Nosotros manejamos.</p>
         <p class="footer__legal">Tellevo servicios SpA · Chile</p>
       </div>
 

@@ -1037,6 +1037,7 @@ const initCotizadorWidget = () => {
 
     resultEl.hidden = false;
     resultEl.innerHTML = `
+      <img class="cotizador__result-mascot" src="src/assets/mascota-salta.webp" alt="" width="99" height="82" decoding="async" aria-hidden="true">
       <div class="cotizador__result-header">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         Tu cotización estimada
