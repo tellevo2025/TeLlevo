@@ -289,6 +289,44 @@ const stepValidators = {
   },
 };
 
+// Lo que dice la mascota en cada paso de la reserva
+const GUIDE_LINES = {
+  1: '¿Cuándo te buscamos?',
+  2: '¿Desde dónde y a dónde?',
+  3: '¿Cómo te contactamos?',
+  4: '¡Último paso: tu auto!',
+};
+
+/**
+ * Lleva a la mascota sobre el número del paso activo (con un salto) y cambia su globo.
+ * @param {number} step Paso activo (1 a 4).
+ */
+const moveBookingGuide = (step) => {
+  const progress = document.querySelector('.booking-progress');
+  const guide = progress?.querySelector('.booking-progress__guide');
+  const num = progress?.querySelector(`.booking-progress__step[data-step="${step}"] .booking-progress__num`);
+  if (!guide || !num) return;
+  const x = num.getBoundingClientRect().left - progress.getBoundingClientRect().left + num.offsetWidth / 2;
+  progress.style.setProperty('--guide-x', `${x}px`);
+  // El globo no puede salirse de la caja: se corre hacia adentro y su punta sigue a la mascota.
+  const bubbleEl = document.getElementById('booking-bubble');
+  if (bubbleEl) {
+    const half = bubbleEl.offsetWidth / 2;
+    const inside = Math.min(Math.max(x, half), progress.clientWidth - half);
+    progress.style.setProperty('--bubble-shift', `${inside - x}px`);
+  }
+  guide.classList.remove('booking-progress__guide--hop');
+  void guide.offsetWidth;
+  guide.classList.add('booking-progress__guide--hop');
+  const bubble = document.getElementById('booking-bubble');
+  if (bubble && GUIDE_LINES[step]) {
+    bubble.textContent = GUIDE_LINES[step];
+    bubble.classList.remove('booking-progress__bubble--swap');
+    void bubble.offsetWidth;
+    bubble.classList.add('booking-progress__bubble--swap');
+  }
+};
+
 const goToStep = (to) => {
   document.querySelectorAll('.form-step').forEach(s => {
     const isTarget = parseInt(s.dataset.step) === to;
@@ -312,6 +350,7 @@ const goToStep = (to) => {
   });
 
   window.scrollTo({ top: document.getElementById('reserva').getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+  moveBookingGuide(to);
 };
 
 const initSteps = () => {
@@ -1275,6 +1314,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initCalendar();
   initHoras();
   initSteps();
+  moveBookingGuide(1);
+  window.addEventListener('resize', () => {
+    const active = document.querySelector('.booking-progress__step--active');
+    moveBookingGuide(Number(active?.dataset.step) || 1);
+  }, { passive: true });
   initParadaToggle();
   initForm();
   initReveal();

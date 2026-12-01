@@ -995,8 +995,8 @@ a.google-review__name:hover { color: var(--color-gold-bright); }
 .section-emblem__chauffeur { width: 42px; height: 48px; margin-top: 10px; animation: tlCapTip 4s ease-in-out infinite; }
 
 .success-seal__chauffeur {
-  position: absolute; left: calc(100% + 10px); bottom: -4px;
-  width: 36px; height: 76px;
+  position: absolute; left: calc(100% + 6px); bottom: -4px;
+  width: 64px; height: 70px;
   animation: tlCapTip 3s ease-in-out 1s infinite;
 }
 
@@ -1573,8 +1573,8 @@ a.google-review__name:hover { color: var(--color-gold-bright); }
 
 /* Chofer suelto junto al botón de "Cómo funciona" y en reseñas. */
 .steps-section__cta { align-items: center; }
-.steps-section__chauffeur { width: 32px; height: 68px; }
-.google-reviews__chauffeur { width: 30px; height: 64px; }
+.steps-section__chauffeur { width: 62px; height: 68px; }
+.google-reviews__chauffeur { width: 62px; height: 68px; }
 
 /* Cotizador: el auto, sin cápsula. */
 .section-emblem--car {
@@ -1582,7 +1582,7 @@ a.google-review__name:hover { color: var(--color-gold-bright); }
   border: 0; border-radius: 0; background: none; box-shadow: none;
 }
 .section-emblem--car .section-emblem__car { width: 150px; height: auto; }
-.section-emblem--chauffeur .section-emblem__chauffeur { width: 46px; height: 53px; margin-top: 14px; }
+.section-emblem--chauffeur .section-emblem__chauffeur { width: 54px; height: 58px; margin-top: 2px; }
 
 /* La tarjeta de matrimonio ya no lleva la franja de brillo: se veía como un panel descuadrado. */
 .service-card--wedding-hero::before { content: none; }
@@ -1851,4 +1851,100 @@ body:has(> .page-loader:not(.page-loader--done)) .hero * { animation-play-state:
 @media (prefers-reduced-motion: reduce) {
   .cotizador__calc-btn { animation: none; }
   .quote-dock { transition: none; }
+}
+
+/* ==========================================
+   23. MASCOTA TELLEVO Y RESERVA DESTACADA
+========================================== */
+/* La llanta de la marca reemplaza al chofer dibujado. Cada pose tiene su propio movimiento:
+   saluda (balanceo), pulgar arriba (rebote) y salto (brinco con aplastamiento). */
+.tl-mascot { transform-box: fill-box; transform-origin: 50% 100%; }
+.tl-mascot--wave { animation: mascotWave 2.6s ease-in-out infinite; }
+.tl-mascot--bob  { animation: mascotBob 1.8s ease-in-out infinite; }
+.tl-mascot--hop  { animation: mascotHop 1.4s cubic-bezier(.3, 0, .3, 1) infinite; }
+.svc-team__member--2 .tl-mascot { animation-delay: -.6s; }
+.svc-team__member--3 .tl-mascot { animation-delay: -.3s; }
+@keyframes mascotWave { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes mascotBob  { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
+@keyframes mascotHop {
+  0%, 100% { transform: translateY(0) scale(1.06, .94); }
+  15%      { transform: translateY(0) scale(.96, 1.04); }
+  45%      { transform: translateY(-16%) scale(1, 1); }
+  75%      { transform: translateY(0) scale(1.08, .92); }
+}
+
+/* Formulario de reserva: tarjeta con borde dorado, brillo que la recorre y el paso activo
+   bien marcado; la mascota salta de paso en paso y comenta qué falta. */
+.booking-form--spotlight .form-step {
+  position: relative;
+  border-color: var(--color-gold);
+  box-shadow: var(--glow-gold-sm), var(--shadow-deep);
+}
+.booking-form--spotlight .form-step::before {
+  content: "";
+  position: absolute; top: -1px; left: 12%; right: 12%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-gold-bright), transparent);
+  background-size: 200% 100%;
+  animation: formShine 3.2s linear infinite;
+}
+.booking-form--spotlight .form-step:focus-within { box-shadow: var(--glow-gold-md), var(--shadow-deep); }
+.booking-form--spotlight .form-step__title { color: var(--color-gold); text-shadow: var(--glow-gold-sm); }
+@keyframes formShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.booking-progress { position: relative; padding-top: 100px; }
+.booking-progress__step--active .booking-progress__num { animation: pulse-gold 2.4s ease-in-out infinite; }
+.booking-progress__line { position: relative; overflow: hidden; }
+.booking-progress__line::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: var(--gradient-gold);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .6s cubic-bezier(.22, .61, .36, 1);
+}
+.booking-progress__line--done::after { transform: scaleX(1); }
+.booking-progress__guide {
+  position: absolute; top: 0; left: 0;
+  display: flex; flex-direction: column; align-items: center;
+  transform: translateX(calc(var(--guide-x, 18px) - 50%));
+  transition: transform .7s cubic-bezier(.34, 1.4, .64, 1);
+  pointer-events: none;
+}
+.booking-progress__mascot { width: 62px; height: 66px; overflow: visible; }
+.booking-progress__guide--hop .booking-progress__mascot { animation: guideHop .7s cubic-bezier(.3, 0, .3, 1); }
+.booking-progress__bubble {
+  position: relative;
+  margin-bottom: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--color-gold);
+  border-radius: 999px;
+  font-size: .75rem; font-weight: 600; white-space: nowrap;
+  color: var(--color-primary);
+  background: var(--gradient-gold);
+  box-shadow: var(--glow-gold-sm);
+  translate: var(--bubble-shift, 0px) 0;
+}
+.booking-progress__bubble::after {
+  content: "";
+  position: absolute; left: calc(50% - var(--bubble-shift, 0px)); bottom: -5px;
+  width: 9px; height: 9px;
+  margin-left: -4.5px;
+  background: #E0B44A;
+  transform: rotate(45deg);
+}
+.booking-progress__bubble--swap { animation: bubbleSwap .45s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes guideHop {
+  0%   { transform: translateY(0) scale(1.08, .92); }
+  40%  { transform: translateY(-22px) scale(.95, 1.06); }
+  80%  { transform: translateY(0) scale(1.1, .9); }
+  100% { transform: none; }
+}
+@keyframes bubbleSwap { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-mascot, .booking-progress__step--active .booking-progress__num,
+  .booking-form--spotlight .form-step::before, .booking-progress__guide--hop .booking-progress__mascot,
+  .booking-progress__bubble--swap { animation: none; }
+  .booking-progress__guide { transition: none; }
 }

@@ -245,6 +245,52 @@
       </g></g>
     </symbol>
     <!-- El chofer TeLlevo, de cuerpo entero (pies en y=0). Poses con --tl-* -->
+    <defs>
+    <!-- Mascota TeLlevo: gorra de chofer y sombrero de copa (se apoyan sobre la llanta) -->
+    <linearGradient id="mc-cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A3E6E"/>
+      <stop offset=".55" stop-color="#121D3A"/>
+      <stop offset="1" stop-color="#070C1A"/>
+    </linearGradient>
+    <linearGradient id="mc-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE08A"/>
+      <stop offset=".5" stop-color="#E0B44A"/>
+      <stop offset="1" stop-color="#8E6E3C"/>
+    </linearGradient>
+    <g id="mc-chauffeur-cap">
+      <path d="M-42 0 C-47 -18 -32 -33 0 -35 C32 -33 47 -18 42 0 Z" fill="url(#mc-cap)"/>
+      <path d="M-30 -27 C-14 -33 14 -33 30 -27" stroke="#9FC2FF" stroke-width="2.4" opacity=".35" fill="none" stroke-linecap="round"/>
+      <rect x="-43" y="-9" width="86" height="9" rx="2.5" fill="url(#mc-gold)"/>
+      <path d="M-38 -6.6 H10" stroke="#FFF1C8" stroke-width="1.4" opacity=".7" stroke-linecap="round"/>
+      <circle cy="-20" r="6.4" fill="url(#mc-gold)"/>
+      <circle cy="-20" r="3.6" fill="#0A1628"/>
+      <path d="M-40 -1 C-22 13 22 13 40 -1 C27 4 -27 4 -40 -1 Z" fill="#05070D"/>
+      <path d="M-30 5 C-12 10 12 10 30 5" stroke="#5A6A90" stroke-width="1.2" opacity=".6" fill="none"/>
+    </g>
+    <g id="mc-top-hat">
+      <path d="M-46 0 C-46 -5 46 -5 46 0 C46 5 -46 5 -46 0 Z" fill="#05070D"/>
+      <path d="M-28 -2 L-31 -58 C-31 -63 31 -63 31 -58 L28 -2 Z" fill="url(#mc-cap)"/>
+      <rect x="-29.6" y="-16" width="59.2" height="10" fill="url(#mc-gold)"/>
+      <path d="M-22 -56 C-10 -59 10 -59 22 -56" stroke="#9FC2FF" stroke-width="2.4" opacity=".3" fill="none" stroke-linecap="round"/>
+      <circle cx="18" cy="-11" r="6" fill="#F5DFA0"/><circle cx="18" cy="-11" r="2.4" fill="#E0B44A"/>
+    </g>
+    </defs>
+    <symbol id="tl-mascot-saluda" viewBox="0 -44 210 261" preserveAspectRatio="xMidYMax meet" style="overflow:visible">
+      <image href="src/assets/mascota-saluda.webp" width="210" height="217"/>
+      <use href="#mc-chauffeur-cap" transform="translate(136 18) rotate(-7) scale(0.95)"/>
+    </symbol>
+    <symbol id="tl-mascot-pulgar" viewBox="0 -44 184 262" preserveAspectRatio="xMidYMax meet" style="overflow:visible">
+      <image href="src/assets/mascota-pulgar.webp" width="184" height="218"/>
+      <use href="#mc-chauffeur-cap" transform="translate(108 19) rotate(-7) scale(0.95)"/>
+    </symbol>
+    <symbol id="tl-mascot-salta" viewBox="0 -44 247 249" preserveAspectRatio="xMidYMax meet" style="overflow:visible">
+      <image href="src/assets/mascota-salta.webp" width="247" height="205"/>
+      <use href="#mc-chauffeur-cap" transform="translate(144 27) rotate(-7) scale(0.95)"/>
+    </symbol>
+    <symbol id="tl-mascot-novio" viewBox="0 -64 210 281" preserveAspectRatio="xMidYMax meet" style="overflow:visible">
+      <image href="src/assets/mascota-saluda.webp" width="210" height="217"/>
+      <use href="#mc-top-hat" transform="translate(136 18) rotate(-7) scale(0.9)"/>
+    </symbol>
     <symbol id="tl-chauffeur" viewBox="-16 -66 32 68" style="overflow:visible">
       <ellipse cx="1" cy=".8" rx="9" ry="1.8" fill="#000" opacity=".4"/>
       <g class="tl-ch__body">
@@ -1104,7 +1150,7 @@
         </ol>
 
         <div class="steps-section__cta">
-          <svg class="tl-art steps-section__chauffeur" viewBox="-16 -66 32 68"><use href="#tl-chauffeur" x="-16" y="-66" width="32" height="68"/></svg>
+          <svg class="tl-art steps-section__chauffeur" viewBox="0 0 66 72" aria-hidden="true"><use class="tl-mascot tl-mascot--bob" href="#tl-mascot-pulgar" x="0" y="0" width="66" height="72"/></svg>
           <a href="#reserva" class="btn btn--primary btn--lg">Reservar ahora</a>
         </div>
       </div>
@@ -1128,7 +1174,7 @@
               <svg class="tl-art service-art service-art--replacement" viewBox="0 0 180 72">
                 <line class="service-art__ground" x1="2" y1="68.5" x2="178" y2="68.5"/>
                 <g class="svc-rep__car"><use href="#tl-car" x="2" y="22.1" width="128" height="48"/></g>
-                <g class="svc-rep__chauffeur"><use href="#tl-chauffeur" x="-15" y="6.6" width="30" height="63.75"/></g>
+                <g class="svc-rep__chauffeur"><use class="tl-mascot tl-mascot--wave" href="#tl-mascot-saluda" x="-29" y="6.6" width="58" height="63.75"/></g>
               </svg>
             </div>
             <div class="service-card__body">
@@ -1149,9 +1195,9 @@
                 </g>
                 <line class="service-art__ground" x1="2" y1="68.5" x2="178" y2="68.5"/>
                 <g class="svc-team__row">
-                  <g transform="translate(58 0)"><g class="svc-team__member svc-team__member--1"><use href="#tl-chauffeur" x="-15" y="6.6" width="30" height="63.75"/></g></g>
-                  <g transform="translate(90 0)"><g class="svc-team__member svc-team__member--2"><use href="#tl-chauffeur" x="-15" y="6.6" width="30" height="63.75"/></g></g>
-                  <g transform="translate(122 0)"><g class="svc-team__member svc-team__member--3"><use href="#tl-chauffeur" x="-15" y="6.6" width="30" height="63.75"/></g></g>
+                  <g transform="translate(58 0)"><g class="svc-team__member svc-team__member--1"><use class="tl-mascot tl-mascot--wave" href="#tl-mascot-saluda" x="-29" y="6.6" width="58" height="63.75"/></g></g>
+                  <g transform="translate(90 0)"><g class="svc-team__member svc-team__member--2"><use class="tl-mascot tl-mascot--bob" href="#tl-mascot-pulgar" x="-29" y="6.6" width="58" height="63.75"/></g></g>
+                  <g transform="translate(122 0)"><g class="svc-team__member svc-team__member--3"><use class="tl-mascot tl-mascot--hop" href="#tl-mascot-salta" x="-29" y="6.6" width="58" height="63.75"/></g></g>
                 </g>
               </svg>
             </div>
@@ -1171,7 +1217,7 @@
                   <rect x="156" y="6" width="18" height="18" rx="4"/>
                   <text x="165" y="19.6" text-anchor="middle">P</text>
                 </g>
-                <g class="svc-valet__chauffeur"><use href="#tl-chauffeur" x="-15" y="6.6" width="30" height="63.75"/></g>
+                <g class="svc-valet__chauffeur"><use class="tl-mascot tl-mascot--bob" href="#tl-mascot-pulgar" x="-29" y="6.6" width="58" height="63.75"/></g>
                 <g class="svc-valet__podium">
                   <rect x="145" y="47" width="22" height="21.5" rx="1.5"/>
                   <rect x="143" y="44" width="26" height="4" rx="1"/>
@@ -1215,7 +1261,7 @@
                   <g transform="translate(146 28)"><path class="wedding-art__heart" d="M0 0 C-2 -2.4 -5 -1 -5 1.4 C-5 4 -2 5.6 0 7.4 C2 5.6 5 4 5 1.4 C5 -1 2 -2.4 0 0 Z"/></g>
                 </g>
                 <g class="wedding-art__car"><use href="#tl-car" x="40" y="20" width="160" height="60"/></g>
-                <g class="wedding-art__chauffeur"><use href="#tl-chauffeur" x="216" y="12" width="32" height="68"/></g>
+                <g class="wedding-art__chauffeur"><use class="tl-mascot tl-mascot--wave" href="#tl-mascot-novio" x="198" y="6" width="66" height="74"/></g>
               </svg>
             </div>
             <div class="wedding-hero__badge">💍 Servicio especial</div>
@@ -1251,7 +1297,7 @@
         <!-- Reseñas de Google (pobladas por reviews.js desde /api/google-reviews) -->
         <div class="google-reviews" id="google-reviews" data-state="loading">
           <div class="google-reviews__summary">
-            <svg class="tl-art google-reviews__chauffeur" viewBox="-16 -66 32 68"><use href="#tl-chauffeur" x="-16" y="-66" width="32" height="68"/></svg>
+            <svg class="tl-art google-reviews__chauffeur" viewBox="0 0 66 72" aria-hidden="true"><use class="tl-mascot tl-mascot--bob" href="#tl-mascot-pulgar" x="0" y="0" width="66" height="72"/></svg>
             <div class="google-reviews__brand">
               <svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
               <span>Reseñas en Google</span>
@@ -1381,7 +1427,7 @@
 
         <header class="booking__header">
           <span class="section-emblem section-emblem--chauffeur" aria-hidden="true">
-            <svg class="tl-art section-emblem__chauffeur" viewBox="-13 -64 26 30"><use href="#tl-chauffeur" x="-16" y="-66" width="32" height="68"/></svg>
+            <svg class="tl-art section-emblem__chauffeur" viewBox="0 0 66 72" aria-hidden="true"><use class="tl-mascot tl-mascot--wave" href="#tl-mascot-saluda" x="0" y="0" width="66" height="72"/></svg>
           </span>
           <p class="section-eyebrow">Reservas</p>
           <h2 class="section-title" id="booking-title">Reserva tu chofer ahora</h2>
@@ -1391,6 +1437,10 @@
 
         <!-- Progress -->
         <div class="booking-progress" aria-label="Progreso del formulario" role="group">
+          <div class="booking-progress__guide" aria-hidden="true">
+            <span class="booking-progress__bubble" id="booking-bubble">¿Cuándo te buscamos?</span>
+            <svg class="booking-progress__mascot" viewBox="0 0 66 72"><use href="#tl-mascot-salta" x="0" y="0" width="66" height="72"/></svg>
+          </div>
           <div class="booking-progress__step booking-progress__step--active" data-step="1">
             <span class="booking-progress__num" aria-hidden="true">1</span>
             <span class="booking-progress__label">Fecha y hora</span>
@@ -1412,7 +1462,7 @@
           </div>
         </div>
 
-        <form class="booking-form" id="booking-form" novalidate>
+        <form class="booking-form booking-form--spotlight" id="booking-form" novalidate>
 
           <!-- Honeypot anti-bots: los humanos no ven ni llenan este campo -->
           <div aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;left:-9999px;top:-9999px;">
@@ -1748,7 +1798,7 @@
               <circle class="success-seal__ring" cx="40" cy="40" r="36" pathLength="1" transform="rotate(-90 40 40)"/>
               <path class="success-seal__check" d="M25 41 L36 52 L56 30" pathLength="1"/>
             </svg>
-            <svg class="tl-art success-seal__chauffeur" viewBox="-16 -66 32 68"><use href="#tl-chauffeur" x="-16" y="-66" width="32" height="68"/></svg>
+            <svg class="tl-art success-seal__chauffeur" viewBox="0 0 66 72" aria-hidden="true"><use class="tl-mascot tl-mascot--hop" href="#tl-mascot-salta" x="0" y="0" width="66" height="72"/></svg>
             <span class="success-seal__spark"></span>
             <span class="success-seal__spark"></span>
             <span class="success-seal__spark"></span>
