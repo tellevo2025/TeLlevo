@@ -33,6 +33,7 @@ const DISCOUNT_CODES = {
   'GERMAINE&CHRISTOPHER':    10,
   'HERNAN&CLAUDIO':          10,
   'FELIPE&MARCELA':          10,
+  'MARIJOBODAS':             10,
 };
 
 const ipCounts       = new Map();
