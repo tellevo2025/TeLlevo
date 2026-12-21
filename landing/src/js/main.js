@@ -770,7 +770,7 @@ const initFAQ = () => {
 const DISCOUNT_CODES = {
   'CASAPARQUELORETO':        10,
   'DIARIOPARAUNANOVIA':      10,
-  'MIMATRIMONIO':            30,
+  'MIMATRIMONIO':            25,
   'MATRIMONIOSPORMANCAVADA': 15,
   'MATRIFRAN&FABRI':         10,
   'SLIER':                   10,
@@ -783,8 +783,8 @@ const normalizeCode = (c) => c.toUpperCase().replace(/\s+/g, '');
 
 // ─── PRECIOS (compartidos entre cotizador widget y formulario) ────────────────
 const PRICE_TABLE = [
-  { max: 19, price: 35000 },
-  { max: 34, price: 45000 },
+  { max: 19, price: 40000 },
+  { max: 34, price: 47500 },
   { max: 44, price: 50000 },
   { max: 54, price: 55000 },
   { max: 64, price: 62000 },

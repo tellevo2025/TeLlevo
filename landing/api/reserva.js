@@ -26,7 +26,7 @@ const db = admin.apps.length ? admin.firestore() : null;
 const DISCOUNT_CODES = {
   'CASAPARQUELORETO':        10,
   'DIARIOPARAUNANOVIA':      10,
-  'MIMATRIMONIO':            30,
+  'MIMATRIMONIO':            25,
   'MATRIMONIOSPORMANCAVADA': 15,
   'MATRIFRAN&FABRI':         10,
   'SLIER':                   10,

@@ -1884,7 +1884,7 @@ function renderDetail(r) {
       ${precioManual != null ? `<div class="detail-row"><span class="detail-row__label">Precio manual</span><span class="detail-row__value detail-row__value--gold">${fmt(precioManual)}</span></div>` : ''}
       <p class="action-label" style="margin-top:10px">${precioFinal != null ? 'Ajustar precio:' : 'Sin precio — ingresa uno manualmente:'}</p>
       <div class="price-manual-row">
-        <input type="number" id="manual-price-input" placeholder="Ej: 35000" value="${escHtml(r.precioManual ?? precioAuto ?? '')}" min="0" step="1000">
+        <input type="number" id="manual-price-input" placeholder="Ej: 40000" value="${escHtml(r.precioManual ?? precioAuto ?? '')}" min="0" step="500">
         <button class="btn-secondary" id="action-save-price">Guardar</button>
       </div>
     </div>
