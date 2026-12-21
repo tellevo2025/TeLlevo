@@ -134,6 +134,7 @@ module.exports = async function handler(req, res) {
     // Sin updatedAt: registrar la sincronización no es un cambio de la reserva.
     await ref.update({
       calendarSync: { fecha: reservation.fecha || '', hora: reservation.hora || '', nombre: reservation.nombre || '' },
+      ...(reservation.syncPendiente && { syncPendiente: false }),
     });
     return res.status(200).json({ ok: true });
   } catch (e) {

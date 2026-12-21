@@ -1172,7 +1172,17 @@ const serverStamps    = new Map();   // id → updatedAt del servidor (ms)
 
 const stampOf = (doc) => (doc.updatedAt instanceof Date ? doc.updatedAt.getTime() : 0);
 
+// Reservas que cambió el bot: el calendario y la hoja se actualizan desde aquí, una vez por cambio.
+const botSyncsQueued = new Set();
+function syncBotChange(doc) {
+  const key = `${doc.id}:${stampOf(doc)}`;
+  if (!doc.syncPendiente || botSyncsQueued.has(key)) return;
+  botSyncsQueued.add(key);
+  queueExternalSync(doc.id);
+}
+
 function trackServerDoc(doc) {
+  syncBotChange(doc);
   reservations[doc.id] = doc;
   serverStamps.set(doc.id, stampOf(doc));
   _lastServerChange = Math.max(_lastServerChange, stampOf(doc));
@@ -1499,6 +1509,7 @@ function paymentPatch(r, change) {
   const saldoRecibido = change.saldoRecibido ?? !!r.saldoRecibido;
   const confirmadaManual = wasConfirmed(r);
   const patch = { abonoRecibido, saldoRecibido, confirmadaManual };
+  if (!abonoRecibido && r.abonoMonto != null) patch.abonoMonto = null;
   if (!PAYMENT_DRIVEN_STATUSES.has(r.status)) return patch;
   const status = statusFromPayments(abonoRecibido, saldoRecibido, confirmadaManual);
   return { ...patch, status, ...keepPendingPatch(r, status) };
@@ -1729,6 +1740,9 @@ function renderDetail(r) {
   const precioAuto   = r.cotizacion?.total ?? r.cotizacion?.precio ?? null;
   const precioManual = r.precioManual != null ? Number(r.precioManual) : null;
   const precioFinal  = precioManual ?? precioAuto;
+  // Si el total cambió después del abono (una parada extra), abonoMonto es lo que ya se pagó.
+  const abonoPagado  = r.abonoRecibido && r.abonoMonto != null ? Number(r.abonoMonto) : null;
+  const abono        = abonoPagado ?? Math.round(precioFinal / 2);
   const dist         = r.cotizacion?.distanciaKm ? `${r.cotizacion.distanciaKm} km` : null;
   const stops        = tripStops(r);
   const basePrice    = r.cotizacion?.precioBase ?? r.cotizacion?.base ?? null;
@@ -1879,12 +1893,12 @@ function renderDetail(r) {
       <div class="detail-section__title">Pagos</div>
       ${precioFinal != null ? `
         <div class="detail-row">
-          <span class="detail-row__label">Abono (50%)</span>
-          <span class="detail-row__value detail-row__value--gold">${fmt(Math.round(precioFinal / 2))}</span>
+          <span class="detail-row__label">${abonoPagado != null ? 'Ya pagado' : 'Abono (50%)'}</span>
+          <span class="detail-row__value detail-row__value--gold">${fmt(abono)}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-row__label">Saldo al completar (50%)</span>
-          <span class="detail-row__value">${fmt(precioFinal - Math.round(precioFinal / 2))}</span>
+          <span class="detail-row__label">${abonoPagado != null ? 'Saldo pendiente' : 'Saldo al completar (50%)'}</span>
+          <span class="detail-row__value">${fmt(Math.max(0, precioFinal - abono))}</span>
         </div>` : '<p style="color:var(--muted);font-size:.83rem;padding:2px 0">Ingresa el precio para ver el desglose.</p>'}
       <div class="payment-toggles">
         <button class="payment-toggle${r.abonoRecibido ? ' payment-toggle--paid' : ''}" id="toggle-abono">
