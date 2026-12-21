@@ -1531,7 +1531,48 @@ async function applyReservationPatch(r, patch) {
   try {
     await dbUpdate('reservations', r.id, patch);
     if (patch.status && patch.status !== r.status) toast(`Movida a ${statusLabel[patch.status]}`, 'success');
-  } catch { /* noop */ }
+    return true;
+  } catch { return false; }
+}
+
+// ── Mensajes de pago al cliente (bot de WhatsApp) ──────────────────────────
+// Al marcar un pago, el bot le escribe al cliente: abono → reserva confirmada,
+// saldo → reseña. El bot vuelve a leer la reserva y no manda dos veces lo mismo.
+const BOT_PAYMENT_URL = 'https://tellevo-bot.vercel.app/api/pago';
+const BOT_PAYMENT_RESULT = {
+  'enviado':      ['Mensaje enviado al cliente por WhatsApp', 'success'],
+  'ya-enviado':   ['Ese mensaje ya se le había enviado al cliente', 'info'],
+  'contacto':     ['Lo tienes en tus contactos: te mandé el mensaje a tu correo', 'info'],
+  'correo':       ['Pasaron más de 24 h sin que escriba: te mandé el mensaje a tu correo', 'info'],
+  'viaje-pasado': ['Viaje antiguo: no se le escribió al cliente', 'info'],
+  'apagado':      ['El bot está apagado: no se le escribió al cliente', 'info'],
+  'sin-telefono': ['⚠ La reserva no tiene un teléfono válido: no se le escribió', 'error'],
+  'fallo':        ['⚠ El pago se guardó, pero falló el WhatsApp. Revisa tu correo', 'error'],
+};
+
+async function notifyPayment(id, que) {
+  try {
+    await _ensureFreshToken();
+    const res = await fetch(BOT_PAYMENT_URL, {
+      method: 'POST',
+      keepalive: true, // termina aunque se cierre el panel
+      headers: { 'Authorization': `Bearer ${window._fbToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, que }),
+    });
+    const { estado } = await res.json();
+    if (estado === 'sin-marcar') return; // se desmarcó antes de enviar
+    if (!BOT_PAYMENT_RESULT[estado]) throw new Error(`Bot ${res.status}: ${estado}`);
+    toast(...BOT_PAYMENT_RESULT[estado]);
+  } catch (e) {
+    console.error('Payment message error:', e);
+    toast('⚠ El pago se guardó, pero no se pudo avisar al cliente. Escríbele tú.', 'error');
+  }
+}
+
+async function togglePayment(r, field, que) {
+  const paid = !r[field];
+  const saved = await applyReservationPatch(r, paymentPatch(r, { [field]: paid }));
+  if (saved && paid) notifyPayment(r.id, que);
 }
 
 // ── Agrupación de reservas ─────────────────────────────────────────────────
@@ -1860,10 +1901,8 @@ function renderDetail(r) {
     ${actionsHtml}`;
 
   // ── Wire up buttons ────────────────────────────────────────────────────────
-  el('toggle-abono')?.addEventListener('click', () =>
-    applyReservationPatch(r, paymentPatch(r, { abonoRecibido: !r.abonoRecibido })));
-  el('toggle-saldo')?.addEventListener('click', () =>
-    applyReservationPatch(r, paymentPatch(r, { saldoRecibido: !r.saldoRecibido })));
+  el('toggle-abono')?.addEventListener('click', () => togglePayment(r, 'abonoRecibido', 'abono'));
+  el('toggle-saldo')?.addEventListener('click', () => togglePayment(r, 'saldoRecibido', 'saldo'));
   el('action-done')?.addEventListener('click', () =>
     applyReservationPatch(r, { status: 'completed' }));
   el('action-undo-done')?.addEventListener('click', () => {
