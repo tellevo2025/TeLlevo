@@ -778,6 +778,7 @@ const DISCOUNT_CODES = {
   'HERNAN&CLAUDIO':          10,
   'FELIPE&MARCELA':          10,
   'MARIJOBODAS':             10,
+  'NATI&BRI':                10,
 };
 const normalizeCode = (c) => c.toUpperCase().replace(/\s+/g, '');
 
