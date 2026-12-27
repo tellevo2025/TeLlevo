@@ -66,8 +66,17 @@ async function start() {
   const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
   const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
   const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+  const World = await import('./hero3d-world.js');
+  const Fx = await import('./hero3d-fx.js');
+  const { Reflector } = await import('three/addons/objects/Reflector.js');
+  const { ShaderPass } = await import('three/addons/postprocessing/ShaderPass.js');
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
 
   const isSmall = window.matchMedia('(max-width: 767px)').matches;
+  const params = new URLSearchParams(location.search);
+  const debug = params.has('debug');
+  // ?debug&hq: calidad fija al máximo, para capturar todos los efectos aunque el equipo vaya lento
+  const lockQuality = debug && params.has('hq');
 
   // ── Renderizador ───────────────────────────────────────────────────────────
   const renderer = new THREE.WebGLRenderer({ antialias: !isSmall, powerPreference: 'high-performance' });
@@ -114,7 +123,7 @@ async function start() {
     goldLine: glow(BRAND.goldBright, 0.9),
     tail: glow(0xff3b30, 5),
     head: glow(0xf4f8ff, 8),
-    carBody: new THREE.MeshPhysicalMaterial({ color: 0x24345c, roughness: 0.3, metalness: 0.4, clearcoat: 1 }),
+    carBody: new THREE.MeshPhysicalMaterial({ color: 0x24345c, roughness: 0.3, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 }),
     ledStrip: glow(BRAND.goldBright, 2.4),
     doorLed: glow(BRAND.goldBright, 0.35),
     mountain: mat(0x2c3c70, 0.95),
@@ -167,9 +176,25 @@ async function start() {
   const city = new THREE.Group();
   scene.add(city);
 
+  // Asfalto PBR: textura de 4 × 4 m (árido, grietas, parches) que se desplaza con el auto.
+  const asphalt = World.asphaltMaps(THREE, World.seeded(77));
+  const tile = (canvas, color) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(13 / 4, 400 / 4);
+    tex.anisotropy = 8;
+    if (color) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const roadMaps = [tile(asphalt.albedo, true), tile(asphalt.normal), tile(asphalt.rough), tile(asphalt.puddle)];
+  M.road = new THREE.MeshStandardMaterial({
+    color: 0x9aa3b8, map: roadMaps[0], normalMap: roadMaps[1], normalScale: new THREE.Vector2(0.8, 0.8),
+    roughnessMap: roadMaps[2], roughness: 0.95, metalness: 0.05,
+  });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 400), M.road);
   road.rotation.x = -Math.PI / 2;
   road.position.set(-1.6, 0, -180);
+  road.receiveShadow = true;
   scene.add(road);
   [-9.6, 6.4].forEach((x) => {
     const walk = new THREE.Mesh(new THREE.BoxGeometry(3, 0.18, 400), M.sidewalk);
@@ -185,70 +210,29 @@ async function start() {
 
   // Líneas segmentadas del carril
   const dashGeo = new THREE.PlaneGeometry(0.13, 3);
-  for (let z = 0; z < ROAD_LENGTH; z += 7) {
+  for (let z = 0; z < ROAD_LENGTH * 2; z += 7) {
     const dash = new THREE.Mesh(dashGeo, M.dashLine);
     dash.rotation.x = -Math.PI / 2;
     dash.position.set(1.5, 0.013, -z);
     city.add(dash);
   }
 
-  // Faroles: poste curvo, pantalla redonda y foco que florece con el bloom
-  const lampHeadGeo = new RoundedBoxGeometry(1.1, 0.22, 0.5, 3, 0.1);
-  const bulbGeo = new THREE.SphereGeometry(0.22, 16, 8);
-  const poleGeo = new THREE.CylinderGeometry(0.07, 0.1, 7, 10);
-  const armGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8);
-  const makeLamp = (x, dir) => {
-    const lamp = new THREE.Group();
-    const pole = new THREE.Mesh(poleGeo, M.pole); pole.position.y = 3.5; lamp.add(pole);
-    const arm = new THREE.Mesh(armGeo, M.pole); arm.rotation.z = Math.PI / 2; arm.position.set(dir * 0.9, 6.95, 0); lamp.add(arm);
-    const head = new THREE.Mesh(lampHeadGeo, M.pole); head.position.set(dir * 1.8, 6.9, 0); lamp.add(head);
-    const bulb = new THREE.Mesh(bulbGeo, M.lampBulb); bulb.scale.set(1.6, 0.5, 1); bulb.position.set(dir * 1.8, 6.76, 0); lamp.add(bulb);
-    lamp.position.x = x;
-    return lamp;
-  };
-  // Árboles de copa redonda entre faroles
-  const leafGeo = new THREE.IcosahedronGeometry(1, 2);
-  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 2.4, 8);
-  const makeTree = (x) => {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(trunkGeo, M.trunk); trunk.position.y = 1.2; tree.add(trunk);
-    [[0, 3.3, 0, 1.5], [-0.8, 2.8, 0.3, 1.1], [0.8, 2.9, -0.2, 1.15], [0.1, 2.5, 0.7, 1.0]].forEach(([lx, ly, lz, s]) => {
-      const leaf = new THREE.Mesh(leafGeo, M.leaf);
-      leaf.position.set(lx, ly, lz); leaf.scale.setScalar(s);
-      tree.add(leaf);
-    });
-    tree.position.x = x;
-    return tree;
-  };
-  const lampsForLight = [];
-  for (let z = 0; z < ROAD_LENGTH; z += LAMP_GAP) {
-    const right = makeLamp(6.2, -1); right.position.z = -z; city.add(right); lampsForLight.push(right);
-    const median = makeLamp(-1.9, 1); median.position.z = -z - LAMP_GAP / 2; city.add(median);
-    const treeR = makeTree(7.6); treeR.position.z = -z - LAMP_GAP / 2; city.add(treeR);
-    const treeL = makeTree(-9.4); treeL.position.z = -z; city.add(treeL);
-  }
+  // Fachadas, ventanas, balcones, faroles, cables, árboles y autos estacionados: por instancias.
+  const street = World.buildStreet(THREE, { RoundedBoxGeometry, PERIOD: ROAD_LENGTH, LAMP_GAP, M });
+  city.add(street.group);
 
-  // Edificios con ventanas encendidas
-  const windowTexture = canvasTexture(THREE, 64, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#0e1834'; ctx.fillRect(0, 0, w, h);
-    for (let y = 6; y < h; y += 10) {
-      for (let x = 5; x < w; x += 10) {
-        if (Math.random() < 0.45) {
-          ctx.fillStyle = Math.random() < 0.8 ? '#ffcf7a' : '#9fc2ff';
-          ctx.fillRect(x, y, 5, 5);
-        }
-      }
-    }
+  // Conos de luz bajo cada farol y neblina baja: se ve el aire sin tapar el fondo.
+  const cones = Fx.makeLightCones(THREE, { lamps: street.lamps, PERIOD: ROAD_LENGTH });
+  city.add(cones.mesh);
+  const mist = Fx.makeGroundMist(THREE, { width: 30, length: 340 });
+  mist.mesh.position.set(-1.6, 0.55, -170);
+  scene.add(mist.mesh);
+
+  // Piso mojado: reflejo planar (solo en pantallas grandes; es el efecto más caro).
+  const wet = isSmall ? null : Fx.makeWetRoad(THREE, Reflector, {
+    width: 13, length: 400, maskTex: roadMaps[3], normalTex: roadMaps[1], repeat: [13 / 4, 400 / 4], scale: 0.35,
   });
-  const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0x1b2a50, emissiveMap: windowTexture, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.8 });
-  for (let z = 0; z < ROAD_LENGTH; z += 12) {
-    [-1, 1].forEach((side) => {
-      const h = 6 + Math.random() * 14;
-      const b = new THREE.Mesh(new RoundedBoxGeometry(8, h, 9, 2, 0.4), buildingMaterial);
-      b.position.set(side * (30 + Math.random() * 8), h / 2, -z - Math.random() * 6);
-      city.add(b);
-    });
-  }
+  if (wet) { wet.position.set(-1.6, 0.004, -180); scene.add(wet); }
 
   // Luces reales que viajan con los faroles: iluminan el camino y el interior al pasar
   const travelLights = [0, 1, 2].map(() => {
@@ -303,9 +287,9 @@ async function start() {
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa4bc, roughness: 0.3, metalness: 0.9 });
 
   /** Sedán con el frente hacia +x; `lightMaterial` va adelante (focos) o atrás (pilotos). */
-  const makeSedan = (lightMaterial, lightsAtFront) => {
+  const makeSedan = (lightMaterial, lightsAtFront, paint = M.carBody) => {
     const car = new THREE.Group();
-    car.add(new THREE.Mesh(bodyGeo, M.carBody));
+    car.add(new THREE.Mesh(bodyGeo, paint));
     car.add(new THREE.Mesh(glassGeo, glassMat));
     [[1.42, 0.86], [1.42, -0.86], [-1.42, 0.86], [-1.42, -0.86]].forEach(([x, z]) => {
       const tyre = new THREE.Mesh(tyreGeo, tyreMat);
@@ -313,6 +297,7 @@ async function start() {
       const rim = new THREE.Mesh(rimGeo, rimMat);
       rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.34, z); car.add(rim);
     });
+    car.add(Fx.makeContactShadow(THREE));
     if (lightsAtFront) {
       [-0.6, 0.6].forEach((z) => {
         const lamp = new THREE.Mesh(lampGeo, lightMaterial);
@@ -324,14 +309,110 @@ async function start() {
     }
     return car;
   };
+  const scratches = new THREE.CanvasTexture(World.scratchMap(World.seeded(9)));
+  M.carBody.clearcoatRoughnessMap = scratches;
+  const parkedPaint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.1, clearcoatRoughnessMap: scratches });
+  street.addParkedCars(bodyGeo, glassGeo, parkedPaint, glassMat);
+
+  // Reflejos de entorno (PMREM) solo donde corresponden: pintura, vidrio y metales, y tenues: es de noche.
+  // No se asigna a la escena completa: el asfalto, la tela y la piel no deben brillar así.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envMap = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pmrem.dispose();
+  [[M.carBody, 0.1], [parkedPaint, 0.07], [glassMat, 0.22], [rimMat, 0.2], [M.goldMetal, 0.3], [street.poleMat, 0.06]].forEach(([material, intensity]) => {
+    material.envMap = envMap;
+    material.envMapIntensity = intensity;
+  });
+
   const leadCar = makeSedan(M.tail, false);
   leadCar.rotation.y = Math.PI / 2;            // el frente mira al horizonte: vemos su cola
   leadCar.position.set(0, 0, -26);
   scene.add(leadCar);
+  // Luz roja de los pilotos del auto de adelante sobre el asfalto mojado
+  const tailGlow = new THREE.PointLight(0xff2a1a, 5, 9, 1.6);
+  tailGlow.position.set(-2.7, 0.7, 0);
+  leadCar.add(tailGlow);
   const oncoming = makeSedan(M.head, true);
+  // Haz de los focos del auto que viene en contra
+  const beamMat = cones.material.clone();
+  beamMat.uniforms = THREE.UniformsUtils.clone(cones.material.uniforms);
+  beamMat.uniforms.uColor.value = new THREE.Color(0xdfe8ff);
+  beamMat.uniforms.uOpacity.value = 0.22;
+  oncoming.add(Fx.makeHeadlightBeam(THREE, beamMat));
+  const oncomingGlow = new THREE.PointLight(0xe8efff, 8, 14, 1.6);
+  oncomingGlow.position.set(3.2, 0.6, 0);
+  oncoming.add(oncomingGlow);
   oncoming.rotation.y = -Math.PI / 2;          // viene hacia nosotros por la pista contraria
-  oncoming.position.set(-5, 0, -200);
   scene.add(oncoming);
+
+  // ── Tránsito en ambos sentidos ─────────────────────────────────────────────
+  const paint = (color) => {
+    const material = M.carBody.clone();
+    material.color.set(color);
+    return material;
+  };
+  // Micro: carrocería clara, franja de ventanas con el interior encendido y focos adelante
+  const makeBus = () => {
+    const bus = new THREE.Group();
+    const body = new THREE.Mesh(new RoundedBoxGeometry(11, 2.9, 2.5, 3, 0.25), mat(0xd7dbe2, 0.45));
+    body.position.y = 1.85;
+    const band = new THREE.Mesh(new RoundedBoxGeometry(10.2, 1.0, 2.54, 2, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(1.1) }));
+    band.position.y = 2.35;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(11.02, 0.22, 2.52), mat(0xb3262e, 0.5));
+    stripe.position.y = 1.2;
+    bus.add(body, band, stripe, Fx.makeContactShadow(THREE, { length: 11.5, width: 3 }));
+    [-0.85, 0.85].forEach((z) => {
+      const lamp = new THREE.Mesh(lampGeo, M.head);
+      lamp.position.set(5.52, 0.85, z); bus.add(lamp);
+    });
+    [3.6, -3.6].forEach((x) => [1.1, -1.1].forEach((z) => {
+      const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 20), tyreMat);
+      tyre.rotation.x = Math.PI / 2; tyre.position.set(x, 0.5, z); bus.add(tyre);
+    }));
+    return bus;
+  };
+  /** Pista contraria: misma velocidad por pista para que nunca se alcancen; se reciclan lejos, tras la niebla. */
+  const TRAFFIC_LOOP = 280;
+  const traffic = [
+    { car: oncoming, x: -4.6, phase: 0, speed: SPEED + 14 },
+    { car: makeSedan(M.head, true, paint(0x8a8f99)), x: -4.6, phase: 0.5, speed: SPEED + 14 },
+    { car: makeBus(), x: -6.9, phase: 0.2, speed: SPEED + 7 },
+    { car: makeSedan(M.head, true, paint(0x5a1820)), x: -6.9, phase: 0.7, speed: SPEED + 7 },
+  ];
+  traffic.forEach(({ car }) => { car.rotation.y = -Math.PI / 2; scene.add(car); });
+  // En nuestro sentido, un segundo auto por la pista derecha, más adelante
+  const sideCar = makeSedan(M.tail, false, paint(0xcfd2d6));
+  sideCar.rotation.y = Math.PI / 2;
+  scene.add(sideCar);
+
+  // Semáforo con brazo sobre la calle, una vez por tramo (en verde: el viaje no se detiene)
+  const makeSignal = () => {
+    const signal = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 6, 10), street.poleMat);
+    post.position.y = 3;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 8), street.poleMat);
+    arm.rotation.z = Math.PI / 2; arm.position.set(-2.2, 5.8, 0);
+    const head = new THREE.Mesh(new RoundedBoxGeometry(0.4, 1.15, 0.32, 2, 0.06), mat(0x14161c, 0.5));
+    head.position.set(-3.6, 5.2, 0);
+    signal.add(post, arm, head);
+    [[0.36, 0xff3b30, 0.25], [0, 0xffb020, 0.25], [-0.36, 0x35ff8a, 2.2]].forEach(([y, color, power]) => {
+      const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) }));
+      bulb.position.set(-3.6, 5.2 + y, 0.165);
+      signal.add(bulb);
+    });
+    return signal;
+  };
+  [0, 1].forEach((copy) => {
+    const signal = makeSignal();
+    signal.position.set(5.7, 0, -63 - copy * ROAD_LENGTH);
+    city.add(signal);
+  });
+
+  // Lluvia y el rocío que levanta el auto de adelante
+  const rain = Fx.makeRain(THREE, { count: isSmall ? 900 : 2600, lampGap: LAMP_GAP, speed: SPEED });
+  scene.add(rain.mesh);
+  const spray = Fx.makeWheelSpray(THREE, { pixelRatio: renderer.getPixelRatio() });
+  leadCar.add(spray.points);
 
   // ── Interior del auto (fijo respecto de la cámara) ─────────────────────────
   const cabin = new THREE.Group();
@@ -520,6 +601,22 @@ async function start() {
   });
 
   // ── Luces de escena ─────────────────────────────────────────────────────────
+  // Nuestros focos iluminan la calle por delante
+  const ownBeams = new THREE.SpotLight(0xfff1d6, 40, 34, 0.42, 0.65, 1.4);
+  ownBeams.position.set(0, 0.75, -1.6);
+  ownBeams.target.position.set(0, 0, -16);
+  scene.add(ownBeams, ownBeams.target);
+  if (!isSmall) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    ownBeams.castShadow = true;
+    ownBeams.shadow.mapSize.set(1024, 1024);
+    ownBeams.shadow.radius = 4;
+    ownBeams.shadow.bias = -0.0005;
+    ownBeams.shadow.camera.near = 2;
+    ownBeams.shadow.camera.far = 36;
+    leadCar.traverse((part) => { if (part.isMesh && part.geometry.type !== 'PlaneGeometry') part.castShadow = true; });
+  }
   scene.add(new THREE.HemisphereLight(0x5a78c8, 0x1a1420, 0.75));
   const moonLight = new THREE.DirectionalLight(0x9fb8ff, 1.2);
   moonLight.position.set(30, 40, -60);
@@ -535,12 +632,32 @@ async function start() {
   rim.position.set(-0.05, 1.25, -0.1);
   cabin.add(rim);
 
+  // La cabina va en la capa 1: la ve la cámara, pero no la cámara del reflejo (no se ve en el piso
+  // y dibujarla dos veces es puro costo).
+  cabin.traverse((part) => { if (part.isMesh) part.layers.set(1); });
+  camera.layers.enable(1);
+
   // ── Posproceso: resplandor de las luces ────────────────────────────────────
-  const composer = new EffectComposer(renderer);
+  // El búfer guarda la profundidad para que el desenfoque de movimiento distinga cabina y calle.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1),
+  }));
+  // Al clonar el búfer, three.js comparte la textura de profundidad entre ambos: el desenfoque leería
+  // la misma que se está escribiendo (cuadro negro). Cada búfer necesita la suya.
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.5, 0.82);
+  // Desenfoque de movimiento: solo en computador y se puede apagar con ?noblur
+  const blur = new ShaderPass(Fx.MotionBlurShader);
+  blur.enabled = !isSmall && !params.has('noblur');
+  blur.uniforms.uNear.value = camera.near;
+  blur.uniforms.uFar.value = camera.far;
+  composer.addPass(blur);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.9);
   composer.addPass(bloom);
+  const grade = new ShaderPass(Fx.ColorGradeShader);
+  composer.addPass(grade);
   composer.addPass(new OutputPass());
+  if (debug) Fx.mountGradePanel(grade.uniforms);
 
   const resize = () => {
     const { width, height } = stage.getBoundingClientRect();
@@ -550,6 +667,8 @@ async function start() {
     bloom.resolution.set(width / 2, height / 2);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    const vanish = new THREE.Vector3(0.02, 1.16, -10).project(camera);
+    blur.uniforms.uCenter.value = [vanish.x * 0.5 + 0.5, vanish.y * 0.5 + 0.5];
   };
   new ResizeObserver(resize).observe(stage);
   resize();
@@ -559,8 +678,9 @@ async function start() {
   let running = true;
   let firstFrame = true;
   let elapsed = 0;
+  let frozen = false;
   // Calidad adaptativa: si los primeros segundos van lentos, baja la resolución y luego quita el bloom.
-  let quality = 2;
+  let quality = wet ? 3 : 2;
   let slowFrames = 0;
   let sampled = 0;
   let useComposer = true;
@@ -578,12 +698,19 @@ async function start() {
     if (!running) return;
     requestAnimationFrame(frame);
     if (scrolling && !firstFrame) { clock.getDelta(); return; }
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const dt = frozen ? 0 : Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
     const t = elapsed;
 
     // La ciudad avanza hacia la cámara y se recicla sin cortes
     city.position.z = (t * SPEED) % ROAD_LENGTH;
+    const roadOffset = (t * SPEED / 4) % 1;
+    roadMaps.forEach((tex) => { tex.offset.y = roadOffset; });
+    if (wet) wet.material.uniforms.uOffset.value = roadOffset;
+    cones.material.uniforms.uTime.value = t;
+    beamMat.uniforms.uTime.value = t;
+    mist.material.uniforms.uTime.value = t;
+    grade.uniforms.uTime.value = t;
 
     // Las luces viajeras siguen a los faroles más cercanos
     const offset = (t * SPEED) % LAMP_GAP;
@@ -594,8 +721,15 @@ async function start() {
     // Auto de adelante: leve vaivén; auto en contra cada 9 s
     leadCar.position.x = Math.sin(t * 0.4) * 0.35;
     leadCar.position.z = -17 + Math.sin(t * 0.27) * 2.5;
-    const cycle = t % 9;
-    oncoming.position.z = cycle < 3 ? -160 + cycle * 62 : -400;
+    traffic.forEach(({ car, x, phase, speed }) => {
+      const z = -260 + ((t * speed + phase * TRAFFIC_LOOP) % TRAFFIC_LOOP);
+      car.position.set(x, 0, z);
+      car.visible = z < 12;
+    });
+    sideCar.position.set(2.3, 0, -46 + Math.sin(t * 0.13) * 9);
+    rain.material.uniforms.uTime.value = t;
+    rain.material.uniforms.uCity.value = city.position.z;
+    spray.material.uniforms.uTime.value = t;
 
     // Vaivén de la carrocería, el chofer corrige el volante y mira el espejo
     camera.position.set(CAMERA_BASE.x + Math.sin(t * 1.7) * 0.004, CAMERA_BASE.y + Math.sin(t * 2.3) * 0.005, CAMERA_BASE.z);
@@ -607,17 +741,21 @@ async function start() {
     tagPivot.rotation.z = Math.sin(t * 1.9) * 0.18 + Math.sin(t * 1.1) * 0.06;
     starField.material.opacity = 0.7 + Math.sin(t * 2) * 0.15;
 
+    if (debug) renderer.info.reset();
+    blur.uniforms.tDepth.value = composer.readBuffer.depthTexture;
     if (useComposer) composer.render();
     else renderer.render(scene, camera);
+    if (debug) window.__hero.last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
-    if (quality > 0 && elapsed > 1.5) {
+    if (quality > 0 && elapsed > 1.5 && !lockQuality) {
       sampled += 1;
       if (dt > 1 / 28) slowFrames += 1;
       if (sampled >= 90) {
         if (slowFrames > 45) {
           quality -= 1;
-          if (quality === 1) { renderer.setPixelRatio(1); resize(); }
-          else useComposer = false;
+          if (quality === 2 && wet) { wet.visible = false; blur.enabled = false; }
+          else if (quality === 1) { renderer.setPixelRatio(1); resize(); }
+          else if (quality === 0) useComposer = false;
         }
         sampled = 0;
         slowFrames = 0;
@@ -631,6 +769,15 @@ async function start() {
   };
 
   stage.appendChild(renderer.domElement);
+  // Modo depuración (?debug en la URL): fija el tiempo de la escena y expone contadores de dibujo,
+  // para comparar capturas del mismo cuadro antes y después de cada cambio.
+  if (debug) {
+    renderer.info.autoReset = false;
+    window.__hero = {
+      renderer, scene, pieces: () => ({ total: street.pieces(), ...street.counts }),
+      seek: (seconds) => { elapsed = seconds; clock.getDelta(); }, freeze: () => { frozen = true; },
+    };
+  }
   // Compila los shaders antes del primer cuadro (en paralelo si el navegador lo permite),
   // para no bloquear la página con una tarea larga al aparecer la escena.
   try { await renderer.compileAsync(scene, camera); } catch { /* navegadores sin soporte: compila al dibujar */ }
@@ -654,8 +801,9 @@ async function start() {
 const boot = () => {
   if (!stage || !supportsWebGL()) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  start().catch(() => {
-    /* Sin WebGL o sin conexión al CDN: se mantiene la escena SVG */
+  start().catch((error) => {
+    /* Sin WebGL o sin conexión al CDN: se mantiene la escena SVG. En modo depuración se muestra la causa. */
+    if (new URLSearchParams(location.search).has('debug')) console.error('hero3d:', error);
     stage.classList.remove('hero-stage--3d');
   });
 };

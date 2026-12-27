@@ -1783,6 +1783,21 @@ body:has(> .page-loader:not(.page-loader--done)) .hero__title * { animation-play
 .hero-stage--3d .hero-stage__svg { opacity: 0; visibility: hidden; }
 .hero-stage--3d .hero-stage__svg * { animation-play-state: paused; }
 
+/* Panel de ajuste de color del hero: solo existe con ?debug en la URL (herramienta interna) */
+.hero-debug {
+  position: fixed; right: var(--space-3); bottom: var(--space-3); z-index: 9999;
+  display: grid; gap: var(--space-2);
+  padding: var(--space-3);
+  font: 12px/1.3 system-ui, sans-serif;
+  color: var(--color-text-light);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary-mid);
+  border-radius: 8px;
+}
+.hero-debug label { display: grid; grid-template-columns: 7em 1fr 3em; align-items: center; gap: var(--space-2); }
+.hero-debug label:first-child { display: flex; }
+.hero-debug output { color: var(--color-gold-pale); text-align: right; }
+
 /* ==========================================
    22. COTIZADOR VISIBLE
 ========================================== */
