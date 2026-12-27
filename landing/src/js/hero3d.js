@@ -90,10 +90,11 @@ async function start() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x1a2a52, 30, 330);
 
-  const camera = new THREE.PerspectiveCamera(50, 2.4, 0.05, 400);
+  // Lente más cerrado: el parabrisas y la calle ocupan casi todo el cuadro, la cabina queda de marco.
+  const camera = new THREE.PerspectiveCamera(36, 2.4, 0.05, 400);
   const CAMERA_BASE = new THREE.Vector3(0.1, 1.36, 1.75);
   camera.position.copy(CAMERA_BASE);
-  camera.lookAt(0.02, 1.16, -10);
+  camera.lookAt(0.02, 1.32, -10);
 
   // ── Materiales ─────────────────────────────────────────────────────────────
   const mat = (color, roughness = 0.6, extra = {}) =>
@@ -667,7 +668,7 @@ async function start() {
     bloom.resolution.set(width / 2, height / 2);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const vanish = new THREE.Vector3(0.02, 1.16, -10).project(camera);
+    const vanish = new THREE.Vector3(0.02, 1.32, -10).project(camera);
     blur.uniforms.uCenter.value = [vanish.x * 0.5 + 0.5, vanish.y * 0.5 + 0.5];
   };
   new ResizeObserver(resize).observe(stage);

@@ -50,7 +50,7 @@ export const makeWetRoad = (THREE, Reflector, { width, length, maskTex, normalTe
         }
         col /= 6.0;
         float far = smoothstep(140.0, 30.0, vDist);
-        float amount = mix(0.1, 0.85, puddle) * far * uStrength;
+        float amount = mix(0.28, 0.95, puddle) * far * uStrength;
         gl_FragColor = vec4(col, amount);
       }`,
   };
@@ -276,7 +276,7 @@ export const makeContactShadow = (THREE, { length = 5.2, width = 2.3, opacity = 
  * de los faroles y frente a nuestros focos (donde de verdad se ven las gotas).
  */
 export const makeRain = (THREE, { count, lampGap, speed }) => {
-  const geo = new THREE.PlaneGeometry(0.014, 1);
+  const geo = new THREE.PlaneGeometry(0.022, 1);
   const seeds = new Float32Array(count * 3);
   for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
   geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 3));
@@ -318,7 +318,7 @@ export const makeRain = (THREE, { count, lampGap, speed }) => {
       varying float vFade;
       void main() {
         float tail = smoothstep(0.0, 0.35, vAlong) * smoothstep(1.0, 0.7, vAlong);
-        float a = (0.06 + vBright * 0.55) * tail * vFade;
+        float a = (0.14 + vBright * 0.75) * tail * vFade;
         vec3 col = mix(uCool * 0.6, uWarm * 1.6, clamp(vBright, 0.0, 1.0));
         gl_FragColor = vec4(col * a, a);
       }`,
