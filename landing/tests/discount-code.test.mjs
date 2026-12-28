@@ -116,3 +116,19 @@ test('fecha del evento y nombre corto del invitado', () => {
   assert.equal(guestShortName('Ignacio'), 'Ignacio');
   assert.equal(guestShortName(''), 'Invitado');
 });
+
+test('el viaje de los novios se vincula a su matrimonio', async () => {
+  const { couplesTripsFor, weddingChoicesFor, isCouplesTrip } = await import('../admin/discount-code.js');
+  const guests = [...many(3, 'confirmed'), booking('confirmed', { codigoDescuento: 'Nati&Bri', fecha: '2027-03-06' })];
+  const couple = booking('confirmed', { codigoDescuento: 'mimatrimonio', fecha: '2027-03-06', matrimonioCodigo: 'MACA&PEDRO' });
+  const loose = booking('confirmed', { codigoDescuento: 'MIMATRIMONIO', fecha: '2027-03-06' });
+  const all = [...guests, couple, loose, booking('confirmed', { codigoDescuento: 'SLIER' })];
+  assert.ok(isCouplesTrip(couple));
+  assert.deepEqual(couplesTripsFor('maca & pedro', all).map(r => r.id), [couple.id]);
+  // El matrimonio del mismo día aparece primero; alianzas y MIMATRIMONIO no se ofrecen
+  const choices = weddingChoicesFor(loose, all);
+  assert.deepEqual(choices.map(c => [c.key, c.sameDay]), [['NATI&BRI', true], ['MACA&PEDRO', false]]);
+  // El viaje de los novios nunca suma a la meta de sus invitados
+  const progress = noviosProgress(all.filter(r => codeKey(r.codigoDescuento) === 'MACA&PEDRO'), { eventDate: EVENT, today: '2027-01-01' });
+  assert.equal(progress.counted, 3);
+});

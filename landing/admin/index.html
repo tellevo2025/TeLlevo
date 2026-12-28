@@ -219,6 +219,14 @@
     .novios__msg { font-size: .9rem; font-weight: 600; color: var(--text); }
     .novios__msg--reached { color: var(--completed); }
     .novios__detail { margin-top: 4px; font-size: .78rem; color: var(--muted); line-height: 1.5; }
+    .code-panel__couple { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: .82rem; color: var(--text); line-height: 1.5; }
+    .code-panel__couple-label { color: var(--muted); }
+    .code-panel__couple-link {
+      background: none; border: none; padding: 0; color: var(--gold); font: inherit; font-weight: 600;
+      text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+    }
+    .code-panel__couple-link:hover, .code-panel__couple-link:focus-visible { color: var(--gold-b); }
+    .couple-link__hint { margin-top: 6px; font-size: .76rem; color: var(--muted); }
 
     /* ════════════════════════════════════
        RESERVATION CARDS
@@ -689,6 +697,7 @@
         <p class="novios__msg" id="novios-msg"></p>
         <p class="novios__detail" id="novios-detail"></p>
       </div>
+      <div class="code-panel__couple" id="code-panel-couple" hidden></div>
       <div class="code-panel__actions">
         <label class="code-panel__date" id="code-event-date-wrap">Fecha del evento
           <input type="date" id="code-event-date">
@@ -942,6 +951,7 @@ import {
 } from '/admin/trip-format.js';
 import {
   codeKey, codeSlug, isWeddingCode, summarizeCodes, inferEventDate, noviosProgress, serviceState, SERVICE_STATE,
+  COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor,
 } from '/admin/discount-code.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
@@ -1625,6 +1635,7 @@ function renderCodePanel() {
   el('btn-code-pdf').hidden = !wedding;
   el('code-event-date-wrap').hidden = !wedding;
   el('novios-progress').hidden = !wedding;
+  renderCouplePanel(wedding);
   if (!wedding) return;
 
   const eventDate = eventDateFor(items);
@@ -1647,6 +1658,36 @@ function renderCodePanel() {
     (excluded.length ? ` · No cuentan: ${excluded.join(', ')}` : '') +
     (progress.isFinal ? '' : ' · Antes del evento el avance es provisorio: el resultado final se define solo con las realizadas.');
 }
+
+/** Viaje de los novios vinculado al matrimonio (o, en MIMATRIMONIO, cuántos viajes están vinculados). */
+function renderCouplePanel(wedding) {
+  const box = el('code-panel-couple');
+  const all = Object.values(reservations);
+  if (currentCode === COUPLES_CODE) {
+    const trips = all.filter(isCouplesTrip);
+    const linked = trips.filter(r => r.matrimonioCodigo).length;
+    box.hidden = false;
+    box.innerHTML = `<span class="code-panel__couple-label">Viajes de novios vinculados a su matrimonio:</span> ${linked} de ${trips.length}.
+      Para vincular uno, ábrelo y elige su matrimonio en "Matrimonio de los novios".`;
+    return;
+  }
+  if (!wedding) { box.hidden = true; return; }
+  const trips = couplesTripsFor(currentCode, all);
+  box.hidden = false;
+  if (!trips.length) {
+    box.innerHTML = `<span class="code-panel__couple-label">Viaje de los novios:</span> sin vincular.
+      Búscalo con el código ${COUPLES_CODE} y, en su detalle, elige este matrimonio.`;
+    return;
+  }
+  box.innerHTML = `<span class="code-panel__couple-label">Viaje de los novios:</span> ` + trips.map(r =>
+    `<button type="button" class="code-panel__couple-link" data-open-reservation="${escHtml(r.id)}">${escHtml(r.nombre || 'Sin nombre')}</button>
+     · ${escHtml(fmtDate(r.fecha, r.hora))} · ${escHtml(statusLabel[r.status] ?? r.status)}`).join('<br>') +
+    ' <span class="code-panel__couple-label">(no suma a la meta)</span>';
+}
+el('code-panel-couple').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-open-reservation]')?.dataset.openReservation;
+  if (id && reservations[id]) openDetail(id);
+});
 
 el('code-event-date').addEventListener('change', () => {
   const value = el('code-event-date').value;
@@ -1687,6 +1728,10 @@ el('btn-code-pdf').addEventListener('click', async () => {
       eventDateLabel: longDate(eventDate),
       issuedLabel: new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }),
       progress: noviosProgress(items, { eventDate, today: localToday() }),
+      coupleTripLabel: (() => {
+        const trip = couplesTripsFor(currentCode, Object.values(reservations)).find(t => t.status !== 'cancelled');
+        return trip ? `reservado para el ${shortDate(trip.fecha)}` : 'aún no reservado';
+      })(),
       reservations: items,
       formatDate: shortDate,
     });
@@ -1704,9 +1749,12 @@ el('btn-code-xlsx').addEventListener('click', async () => {
   const btn = el('btn-code-xlsx');
   btn.disabled = true;
   try {
-    const items = codeScopeItems().sort((a, b) => (toISODate(a.fecha) || '').localeCompare(toISODate(b.fecha) || '') || timeKey(a.hora).localeCompare(timeKey(b.hora)));
     const wedding = isWeddingCode(currentCode);
-    const progress = wedding ? noviosProgress(items, { eventDate: eventDateFor(items), today: localToday() }) : null;
+    // En un matrimonio se agrega el viaje de sus novios, marcado para que no se confunda con un invitado.
+    const coupleTrips = wedding ? couplesTripsFor(currentCode, Object.values(reservations)) : [];
+    const items = [...codeScopeItems(), ...coupleTrips].sort((a, b) => (toISODate(a.fecha) || '').localeCompare(toISODate(b.fecha) || '') || timeKey(a.hora).localeCompare(timeKey(b.hora)));
+    const guestItems = items.filter(r => !isCouplesTrip(r));
+    const progress = wedding ? noviosProgress(guestItems, { eventDate: eventDateFor(guestItems), today: localToday() }) : null;
     const countLabel = {
       [SERVICE_STATE.done]: 'Sí (realizada)',
       [SERVICE_STATE.confirmed]: 'Provisoria (confirmada)',
@@ -1716,7 +1764,7 @@ el('btn-code-xlsx').addEventListener('click', async () => {
     };
     const { buildXlsx } = await import('/admin/xlsx-writer.js');
     const columns = [
-      ['Código', 18], ['Cuenta Novios Gratis', 22], ['Estado', 12], ['Nombre', 26], ['Teléfono', 16], ['Teléfono 2', 16], ['Email', 28],
+      ['Código', 18], ['Matrimonio vinculado', 20], ['Cuenta Novios Gratis', 22], ['Estado', 12], ['Nombre', 26], ['Teléfono', 16], ['Teléfono 2', 16], ['Email', 28],
       ['Fecha', 12], ['Hora', 8], ['Origen', 40], ['Destino', 40], ['Personas', 9], ['Nº paradas', 10], ['Paradas adicionales', 40],
       ['Vehículo', 20], ['Patente', 10], ['Transmisión', 12], ['Seguro', 10], ['Precio', 11], ['Descuento %', 11],
       ['Abono recibido', 14], ['Saldo recibido', 14], ['Chofer', 18], ['Creada', 18], ['ID', 22],
@@ -1724,7 +1772,8 @@ el('btn-code-xlsx').addEventListener('click', async () => {
     const rows = items.map(r => {
       const price = tripPrice(r);
       return [
-        String(r.codigoDescuento ?? ''), progress ? countLabel[serviceState(r, progress.duplicateIds)] : 'No aplica (alianza)',
+        String(r.codigoDescuento ?? ''), r.matrimonioCodigo ?? '',
+        isCouplesTrip(r) ? 'No (viaje de los novios)' : progress ? countLabel[serviceState(r, progress.duplicateIds)] : 'No aplica',
         statusLabel[r.status] ?? r.status, r.nombre, r.telefono, r.telefono2, r.email,
         toISODate(r.fecha) || r.fecha, hasTime(r.hora) ? timeKey(r.hora) : r.hora, r.origen, r.destino,
         Number(r.personas) || r.personas, tripStops(r).length || Number(r.paradas) || 0, tripStops(r).join(' | '),
@@ -2066,6 +2115,26 @@ const detailRow = (label, value, modifier = '') => `
       : `<span class="detail-row__value detail-row__value--missing">${MISSING_LABEL}</span>`}
   </div>`;
 
+/** Selector para indicar de qué matrimonio son los novios de un viaje MIMATRIMONIO. */
+function coupleLinkSection(r) {
+  const current = codeKey(r.matrimonioCodigo);
+  const choices = weddingChoicesFor(r, Object.values(reservations), toISODate);
+  const known = choices.some(c => c.key === current);
+  const options = choices.map(c =>
+    `<option value="${escHtml(c.key)}" ${c.key === current ? 'selected' : ''}>${escHtml(c.label)} · ${c.count} reserva${c.count === 1 ? '' : 's'}${c.sameDay ? ' · mismo día' : ''}</option>`).join('');
+  return `
+    <div class="detail-section">
+      <div class="detail-section__title">Matrimonio de los novios</div>
+      <label class="sr-only" for="couple-link-select">Código del matrimonio de estos novios</label>
+      <select class="driver-select" id="couple-link-select">
+        <option value="">Sin vincular</option>
+        ${current && !known ? `<option value="${escHtml(current)}" selected>${escHtml(r.matrimonioCodigo)} (sin reservas)</option>` : ''}
+        ${options}
+      </select>
+      <p class="couple-link__hint">Este viaje no suma a la meta: es el que sale gratis si los invitados llegan a 8 servicios.</p>
+    </div>`;
+}
+
 function renderDetail(r) {
   if (!r) return;
   const body = el('detail-body');
@@ -2208,6 +2277,8 @@ function renderDetail(r) {
       ${detailRow('Email', r.email)}
     </div>
 
+    ${isCouplesTrip(r) ? coupleLinkSection(r) : ''}
+
     <div class="detail-section">
       <div class="detail-section__title">Precio</div>
       ${basePrice != null ? `<div class="detail-row"><span class="detail-row__label">Base</span><span class="detail-row__value">${fmt(basePrice)}</span></div>` : ''}
@@ -2248,6 +2319,19 @@ function renderDetail(r) {
     ${actionsHtml}`;
 
   // ── Wire up buttons ────────────────────────────────────────────────────────
+  el('couple-link-select')?.addEventListener('change', async (e) => {
+    const select = e.target;
+    const value = select.value;
+    select.disabled = true;
+    try {
+      await dbUpdate('reservations', r.id, { matrimonioCodigo: value });
+      toast(value ? 'Viaje vinculado al matrimonio' : 'Vínculo quitado', 'success');
+    } catch {
+      select.value = r.matrimonioCodigo ?? '';
+    } finally {
+      select.disabled = false;
+    }
+  });
   el('toggle-abono')?.addEventListener('click', () => togglePayment(r, 'abonoRecibido', 'abono'));
   el('toggle-saldo')?.addEventListener('click', () => togglePayment(r, 'saldoRecibido', 'saldo'));
   el('action-done')?.addEventListener('click', () =>

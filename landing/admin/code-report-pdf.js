@@ -81,8 +81,8 @@ function drawHeading(page, { codeLabel, eventDateLabel, issuedLabel }) {
 }
 
 /** Tarjeta con el avance hacia la meta y el resultado. Devuelve dónde termina. */
-function drawProgress(page, progress, top) {
-  const height = 132;
+function drawProgress(page, progress, top, coupleTripLabel) {
+  const height = coupleTripLabel ? 152 : 132;
   const x = PAGE.margin;
   page.fillRoundedRect(x, top, CONTENT_WIDTH, height, 10, COLORS.cardBg);
   page.fillRect(x, top, 4, height, COLORS.gold);
@@ -111,6 +111,9 @@ function drawProgress(page, progress, top) {
     ? 'El resultado considera solo los viajes realizados.'
     : 'Antes del evento el avance es provisorio: el resultado final cuenta solo los viajes realizados.';
   page.text(fitText(note, innerWidth, 9.5, REGULAR), inner, barY + barHeight + 60, 9.5, REGULAR, COLORS.secondary);
+  if (coupleTripLabel) {
+    page.text(fitText(`Viaje de los novios: ${coupleTripLabel}`, innerWidth, 11, BOLD), inner, barY + barHeight + 80, 11, BOLD, COLORS.goldText);
+  }
   return top + height + 22;
 }
 
@@ -155,12 +158,12 @@ function drawFooter(page, pageIndex, pageCount) {
  * Genera el PDF para los novios.
  * @param {{
  *   codeLabel: string, eventDateLabel: string, issuedLabel: string,
- *   progress: ReturnType<import('/admin/discount-code.js').noviosProgress> | null,
+ *   progress: ReturnType<import('/admin/discount-code.js').noviosProgress> | null, coupleTripLabel?: string,
  *   reservations: Array<object>, formatDate: (fecha: string) => string,
  * }} details  `progress` es null para códigos sin meta (alianzas).
  * @returns {Blob}
  */
-export function buildCodeReportPdf({ codeLabel, eventDateLabel, issuedLabel, progress, reservations, formatDate }) {
+export function buildCodeReportPdf({ codeLabel, eventDateLabel, issuedLabel, progress, coupleTripLabel = '', reservations, formatDate }) {
   const duplicateIds = progress?.duplicateIds ?? new Set();
   // Las repetidas no se listan: son la misma persona y no cuentan.
   const rows = reservations
@@ -173,7 +176,7 @@ export function buildCodeReportPdf({ codeLabel, eventDateLabel, issuedLabel, pro
   let page = new PdfPage(PAGE.height);
   drawBand(page);
   let y = drawHeading(page, { codeLabel, eventDateLabel, issuedLabel });
-  if (progress) y = drawProgress(page, progress, y);
+  if (progress) y = drawProgress(page, progress, y, coupleTripLabel);
   y = drawTableHeader(page, y);
   const bottom = PAGE.height - FOOTER_HEIGHT - 8;
 

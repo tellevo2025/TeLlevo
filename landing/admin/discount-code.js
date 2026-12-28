@@ -173,3 +173,28 @@ export function noviosProgress(reservations, { eventDate = '', today, goal = NOV
 
   return { ...tally, goal, counted, missing, reached, isFinal, message, duplicateIds };
 }
+
+/** Código con el que reservan los propios novios. Su viaje se vincula a mano al código de su matrimonio. */
+export const COUPLES_CODE = 'MIMATRIMONIO';
+
+export const isCouplesTrip = (r) => codeKey(r?.codigoDescuento) === COUPLES_CODE;
+
+/** Viajes de novios (MIMATRIMONIO) vinculados al código de un matrimonio. */
+export const couplesTripsFor = (weddingKey, reservations) => reservations
+  .filter(r => isCouplesTrip(r) && r.matrimonioCodigo && codeKey(r.matrimonioCodigo) === codeKey(weddingKey));
+
+/**
+ * Matrimonios a los que se puede vincular un viaje de novios: primero los que tienen
+ * su evento el mismo día que el viaje (lo más probable), luego el resto por uso.
+ * @returns {Array<{key: string, label: string, count: number, eventDate: string, sameDay: boolean}>}
+ */
+export function weddingChoicesFor(trip, reservations, toISODate = (v) => v) {
+  const tripDay = toISODate(trip?.fecha);
+  return summarizeCodes(reservations)
+    .filter(o => isWeddingCode(o.key))
+    .map(o => {
+      const eventDate = inferEventDate(reservations.filter(r => codeKey(r.codigoDescuento) === o.key), toISODate);
+      return { ...o, eventDate, sameDay: Boolean(tripDay) && eventDate === tripDay };
+    })
+    .sort((a, b) => Number(b.sameDay) - Number(a.sameDay) || b.count - a.count || a.key.localeCompare(b.key));
+}
