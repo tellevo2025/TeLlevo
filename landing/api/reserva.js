@@ -23,20 +23,8 @@ if (!admin.apps.length) {
 const db = admin.apps.length ? admin.firestore() : null;
 
 // ── Descuentos ─────────────────────────────────────────────────────────────
-const DISCOUNT_CODES = {
-  'CASAPARQUELORETO':        10,
-  'DIARIOPARAUNANOVIA':      10,
-  'MIMATRIMONIO':            25,
-  'MATRIMONIOSPORMANCAVADA': 15,
-  'MATRIFRAN&FABRI':         10,
-  'SLIER':                   10,
-  'GERMAINE&CHRISTOPHER':    10,
-  'HERNAN&CLAUDIO':          10,
-  'FELIPE&MARCELA':          10,
-  'MARIJOBODAS':             10,
-  'NATI&BRI':                10,
-  'PEPI&JP':                 10,
-};
+// Los códigos viven en Firestore y se administran desde el panel (ver api/_codigos.js).
+const { activePct } = require('./_codigos');
 
 const ipCounts       = new Map();
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -100,7 +88,9 @@ module.exports = async function handler(req, res) {
   }
 
   const rawCode     = normalizeCode(params.get('codigoDescuento') || '');
-  const discountPct = DISCOUNT_CODES[rawCode] || 0;
+  let discountPct = 0;
+  try { discountPct = db ? await activePct(db, rawCode) : 0; }
+  catch (e) { console.error('Código de descuento no verificado:', e.message); }
 
   // El form envía 'cotizacionData' (camelCase)
   let cotizacion = null;

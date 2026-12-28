@@ -493,6 +493,35 @@
     .driver-delete:hover { color: var(--cancelled); }
 
     /* ════════════════════════════════════
+       CÓDIGOS DE DESCUENTO
+    ════════════════════════════════════ */
+    .code-form { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 8px; }
+    .code-form__field { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; font-weight: 600; color: var(--muted); }
+    .code-form__field input, .code-form__field select {
+      height: 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+      color: var(--text); font-size: .875rem; font-family: inherit; outline: none; transition: border-color .2s;
+    }
+    .code-form__field input:focus, .code-form__field select:focus { border-color: var(--gold); }
+    .code-form__field select option { background: var(--surface); }
+    .code-form .btn-primary { align-self: end; height: 40px; }
+    .code-form__msg { grid-column: 1 / -1; min-height: 1.2em; font-size: .8rem; color: var(--muted); }
+    .code-form__msg--error { color: var(--cancelled); }
+    .codes-hint { margin-bottom: 16px; font-size: .78rem; color: var(--muted); line-height: 1.5; }
+    .codes-group { margin: 18px 0 8px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .code-item__name { font-weight: 700; font-size: .9rem; color: var(--gold); word-break: break-word; }
+    .code-item--inactive .code-item__name { color: var(--muted); text-decoration: line-through; }
+    .code-item__edit {
+      background: transparent; border: 1px solid var(--border); border-radius: 16px; padding: 4px 11px;
+      color: var(--muted); font-size: .75rem; font-weight: 600; cursor: pointer; transition: border-color .2s, color .2s; flex-shrink: 0;
+    }
+    .code-item__edit:hover, .code-item__edit:focus-visible { border-color: rgba(201,168,76,.5); color: var(--text); }
+    @media (min-width: 768px) {
+      .code-form { grid-template-columns: 2fr 1fr 1.4fr auto; align-items: end; }
+    }
+    .notify-dialog__deactivate { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: .82rem; color: var(--text); cursor: pointer; }
+    .notify-dialog__deactivate input { margin-top: 2px; accent-color: var(--gold); }
+
+    /* ════════════════════════════════════
        STATS VIEW
     ════════════════════════════════════ */
     .stats-section { margin-bottom: 28px; }
@@ -659,6 +688,7 @@
       <button class="header__nav-btn" data-view="manual">Nuevo viaje</button>
       <button class="header__nav-btn" data-view="service-list">Lista del día</button>
       <button class="header__nav-btn" data-view="drivers">Choferes</button>
+      <button class="header__nav-btn" data-view="codes">Códigos</button>
       <button class="header__nav-btn" data-view="stats">Estadísticas</button>
     </nav>
     <span class="sync-status" id="sync-status" data-state="live" role="status">
@@ -742,6 +772,10 @@
       <p class="notify-dialog__to" id="notify-to"></p>
       <label class="sr-only" for="notify-text">Texto del mensaje</label>
       <textarea class="notify-dialog__text" id="notify-text"></textarea>
+      <label class="notify-dialog__deactivate" id="notify-deactivate-wrap" hidden>
+        <input type="checkbox" id="notify-deactivate" checked>
+        <span id="notify-deactivate-text">Desactivar el código al enviar</span>
+      </label>
       <p class="notify-dialog__status" id="notify-status" role="status"></p>
       <div class="notify-dialog__actions">
         <button type="button" class="btn-primary" id="notify-send">Enviar por el bot</button>
@@ -902,6 +936,34 @@
     </div>
   </main>
 
+  <!-- Códigos de descuento -->
+  <main id="view-codes" class="view" hidden>
+    <div class="view-header">
+      <h2>Códigos de descuento</h2>
+    </div>
+    <form id="code-form" class="code-form" novalidate>
+      <label class="code-form__field">Código
+        <input type="text" id="code-form-name" placeholder="Ej: Pepi&amp;JP" maxlength="40" autocomplete="off" required>
+      </label>
+      <label class="code-form__field">Descuento (%)
+        <input type="number" id="code-form-pct" min="1" max="100" step="1" value="10" required>
+      </label>
+      <label class="code-form__field">Tipo
+        <select id="code-form-type">
+          <option value="matrimonio">Matrimonio (cuenta Novios Gratis)</option>
+          <option value="alianza">Alianza</option>
+          <option value="novios">De los novios (como MIMATRIMONIO)</option>
+        </select>
+      </label>
+      <button type="submit" class="btn-primary" id="code-form-submit">Guardar código</button>
+      <p class="code-form__msg" id="code-form-msg" role="status"></p>
+    </form>
+    <p class="codes-hint">Si guardas un código que ya existe, se actualizan su % y su tipo. Desactivar un código no borra ni cambia sus reservas: solo deja de servir en la web y de aparecer en el filtro.</p>
+    <div id="codes-list" class="drivers-list">
+      <div class="loading-center"><div class="spinner"></div></div>
+    </div>
+  </main>
+
   <!-- Estadísticas -->
   <main id="view-stats" class="view" hidden>
     <div class="view-header">
@@ -989,7 +1051,7 @@ import {
 } from '/admin/trip-format.js';
 import {
   codeKey, codeSlug, isWeddingCode, summarizeCodes, inferEventDate, noviosProgress, serviceState, SERVICE_STATE,
-  COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor, isActiveCode,
+  COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor, isActiveCode, setCodeCatalog,
 } from '/admin/discount-code.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
@@ -1110,6 +1172,8 @@ document.querySelectorAll('.header__nav-btn').forEach(btn => {
     el('view-manual').hidden       = view !== 'manual';
     el('view-service-list').hidden = view !== 'service-list';
     el('view-drivers').hidden      = view !== 'drivers';
+    el('view-codes').hidden        = view !== 'codes';
+    if (view === 'codes') loadCodeCatalog();
     el('view-stats').hidden        = view !== 'stats';
     if (view === 'stats') loadStats();
     if (view === 'manual') renderManualDriverOptions();
@@ -1366,6 +1430,7 @@ async function _loadDrivers() {
 function renderAll({ detail = false } = {}) {
   renderReservations(); updateBadges(); renderDrivers(); renderServiceList();
   if (!el('view-service-list').hidden) loadServiceEtas(el('service-list-date').value);
+  if (!el('view-codes').hidden) renderCodes();
   if (detail && selectedId && reservations[selectedId] && !isEditing) renderDetail(reservations[selectedId]);
 }
 
@@ -1380,6 +1445,7 @@ async function _restRefresh() {
         limit: 500,
       }),
       _loadDrivers(),
+      loadCodeCatalog({ render: false }),
     ]);
     const selectedStamp = serverStamps.get(selectedId);
     reservations = {};
@@ -1804,6 +1870,7 @@ el('btn-code-notify').addEventListener('click', async () => {
   el('notify-title').textContent = 'Mensaje para los novios';
   el('notify-to').textContent = `Para ${notifyTrip.nombre || 'los novios'} · ${notifyTrip.telefono || 'sin teléfono'}`;
   el('notify-text').value = '';
+  el('notify-deactivate-wrap').hidden = true;
   el('notify-status').textContent = 'Preparando el mensaje…';
   el('notify-status').classList.remove('notify-dialog__status--warn');
   setNotifyBusy(true);
@@ -1818,6 +1885,10 @@ el('btn-code-notify').addEventListener('click', async () => {
       return;
     }
     notifyKind = data.tipo;
+    const isFinal = data.tipo.startsWith('final');
+    el('notify-deactivate-wrap').hidden = !isFinal || !isActiveCode(notifyTrip.matrimonioCodigo);
+    el('notify-deactivate').checked = true;
+    el('notify-deactivate-text').textContent = `Desactivar el código ${summarizeCodes(codeScopeItems())[0]?.label ?? currentCode} al enviar (ya no se podrá usar)`;
     el('notify-title').textContent = NOTIFY_TITLE[data.tipo] ?? 'Mensaje para los novios';
     el('notify-text').value = data.texto;
     el('notify-status').textContent = data.yaEnviado
@@ -1844,6 +1915,7 @@ el('notify-send').addEventListener('click', async () => {
     const [msg, type] = NOTIFY_RESULT[estado] ?? NOTIFY_RESULT.fallo;
     toast(msg, type);
     if (estado === 'apagado' || estado === 'fallo') { el('notify-status').textContent = msg; setNotifyBusy(false); return; }
+    await deactivateAfterFinal();
     el('notify-dialog').close();
   } catch (e) {
     console.error('Novios send error:', e);
@@ -1869,11 +1941,27 @@ el('notify-manual').addEventListener('click', async () => {
   const url = `https://wa.me/569${phone}?text=${encodeURIComponent(texto)}`;
   if (chat) chat.location.href = url; else window.open(url, '_blank', 'noopener');
   // El avance se puede repetir; la meta y el resultado se anotan para que el bot no los mande otra vez.
+  deactivateAfterFinal();
   if (notifyKind !== 'avance') {
     callNoviosBot('manual').then(({ estado }) => { if (NOTIFY_RESULT[estado]) toast(...NOTIFY_RESULT[estado]); })
       .catch(e => console.error('Novios manual mark error:', e));
   }
 });
+
+/** Si quedó marcada la casilla, desactiva el código del matrimonio tras mandar el resultado final. */
+async function deactivateAfterFinal() {
+  if (el('notify-deactivate-wrap').hidden || !el('notify-deactivate').checked || !notifyTrip) return;
+  const key = codeKey(notifyTrip.matrimonioCodigo);
+  try {
+    await codesApi({ accion: 'activar', key, activo: false });
+    el('notify-deactivate-wrap').hidden = true;
+    toast(`Código ${key} desactivado`, 'success');
+    await loadCodeCatalog();
+  } catch (e) {
+    console.error('Deactivate code error:', e);
+    toast('⚠ El mensaje salió, pero no se pudo desactivar el código. Hazlo en "Códigos".', 'error');
+  }
+}
 
 el('notify-copy').addEventListener('click', async () => {
   try {
@@ -3138,6 +3226,119 @@ el('add-driver-form').addEventListener('submit', async (e) => {
   });
   el('driver-name-input').value  = '';
   el('driver-phone-input').value = '';
+});
+
+// ── Códigos de descuento (api/codigos.js) ───────────────────────────────────
+// La web, el servidor y este panel usan la misma lista, guardada en Firestore.
+const CODES_API = '/api/codigos';
+const CODE_TYPE_LABEL = { matrimonio: 'Matrimonio', alianza: 'Alianza', novios: 'De los novios' };
+let codeCatalog = null;
+
+async function codesApi(body) {
+  await _ensureFreshToken();
+  const res = await fetch(CODES_API, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${window._fbToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.reason || `HTTP ${res.status}`);
+  return data;
+}
+
+/** Trae la lista de códigos. Sin conexión, el panel sigue con la lista de respaldo. */
+async function loadCodeCatalog({ render = true } = {}) {
+  try {
+    const { codes } = await codesApi({ accion: 'listar' });
+    codeCatalog = codes;
+    setCodeCatalog(codes);
+    if (render) renderReservations();
+  } catch (e) {
+    console.error('Codes catalog error:', e);
+    if (!codeCatalog && !el('view-codes').hidden) {
+      el('codes-list').innerHTML = '<div class="empty-state"><p>No se pudieron cargar los códigos. Revisa tu conexión e inténtalo de nuevo.</p></div>';
+    }
+  }
+  renderCodes();
+}
+
+function renderCodes() {
+  const list = el('codes-list');
+  if (!codeCatalog) return;
+  if (!codeCatalog.length) {
+    list.innerHTML = '<div class="empty-state"><p>Aún no hay códigos. Crea el primero arriba.</p></div>';
+    return;
+  }
+  const counts = new Map(summarizeCodes(Object.values(reservations)).map(o => [o.key, o.count]));
+  const byName = (a, b) => a.codigo.localeCompare(b.codigo);
+  const row = (c) => {
+    const n = counts.get(c.key) ?? 0;
+    return `
+    <div class="driver-item${c.activo ? '' : ' code-item--inactive'}">
+      <div class="driver-info">
+        <div class="code-item__name">${escHtml(c.codigo)}</div>
+        <div class="driver-phone">${c.pct}% · ${escHtml(CODE_TYPE_LABEL[c.tipo] ?? c.tipo)} · ${n} reserva${n === 1 ? '' : 's'}</div>
+      </div>
+      <button type="button" class="code-item__edit" data-edit-code="${escHtml(c.key)}" aria-label="Editar ${escHtml(c.codigo)}">Editar</button>
+      <button type="button" class="driver-toggle driver-toggle--${c.activo ? 'active' : 'inactive'}" data-toggle-code="${escHtml(c.key)}"
+        aria-label="${c.activo ? 'Desactivar' : 'Activar'} ${escHtml(c.codigo)}">${c.activo ? 'Activo' : 'Inactivo'}</button>
+    </div>`;
+  };
+  const active = codeCatalog.filter(c => c.activo).sort(byName);
+  const inactive = codeCatalog.filter(c => !c.activo).sort(byName);
+  list.innerHTML = active.map(row).join('')
+    + (inactive.length ? `<p class="codes-group">Desactivados</p>${inactive.map(row).join('')}` : '');
+}
+
+el('codes-list').addEventListener('click', async (e) => {
+  const editKey = e.target.closest('[data-edit-code]')?.dataset.editCode;
+  if (editKey) {
+    const c = codeCatalog?.find(x => x.key === editKey);
+    if (!c) return;
+    el('code-form-name').value = c.codigo;
+    el('code-form-pct').value = c.pct;
+    el('code-form-type').value = c.tipo;
+    el('code-form-msg').textContent = `Editando ${c.codigo}: cambia el % o el tipo y guarda.`;
+    el('code-form-name').focus();
+    return;
+  }
+  const btn = e.target.closest('[data-toggle-code]');
+  if (!btn) return;
+  const c = codeCatalog?.find(x => x.key === btn.dataset.toggleCode);
+  if (!c) return;
+  if (c.activo && !confirm(`¿Desactivar ${c.codigo}? Ya no se podrá usar en la web. Sus reservas no cambian.`)) return;
+  btn.disabled = true;
+  try {
+    await codesApi({ accion: 'activar', key: c.key, activo: !c.activo });
+    toast(`${c.codigo} ${c.activo ? 'desactivado' : 'activado'}`, 'success');
+    await loadCodeCatalog();
+  } catch (err) {
+    console.error('Toggle code error:', err);
+    toast('⚠ No se pudo cambiar el código. Inténtalo de nuevo.', 'error');
+    btn.disabled = false;
+  }
+});
+
+el('code-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!requireSession()) return;
+  const msg = el('code-form-msg');
+  const codigo = el('code-form-name').value.trim();
+  if (!codigo) { msg.textContent = 'Escribe el código.'; msg.classList.add('code-form__msg--error'); return; }
+  el('code-form-submit').disabled = true;
+  msg.classList.remove('code-form__msg--error');
+  msg.textContent = 'Guardando…';
+  try {
+    const { code } = await codesApi({ accion: 'guardar', codigo, pct: Number(el('code-form-pct').value), tipo: el('code-form-type').value });
+    msg.textContent = `✓ ${code.codigo} guardado con ${code.pct}% de descuento. Ya funciona en la web.`;
+    el('code-form-name').value = '';
+    await loadCodeCatalog();
+  } catch (err) {
+    msg.textContent = /^HTTP|Failed to fetch/.test(err.message) ? 'No se pudo guardar. Revisa tu conexión.' : err.message;
+    msg.classList.add('code-form__msg--error');
+  } finally {
+    el('code-form-submit').disabled = false;
+  }
 });
 
 function renderDrivers() {

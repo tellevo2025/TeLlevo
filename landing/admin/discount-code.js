@@ -9,9 +9,8 @@
 export const NOVIOS_GRATIS_GOAL = 8;
 
 /**
- * Códigos vigentes: los mismos de src/js/main.js y api/reserva.js (una prueba lo revisa).
- * Al agregar un código nuevo allá, agrégalo también aquí. Los demás que escribieron
- * los clientes no aparecen en la lista del filtro.
+ * Respaldo mientras no carga el catálogo: los códigos iniciales de api/_codigos.js
+ * (una prueba lo revisa). Los códigos se administran en el panel, sección "Códigos".
  */
 export const ACTIVE_CODES = new Set([
   'CASAPARQUELORETO',
@@ -54,10 +53,25 @@ export const codeKey = (code) => String(code ?? '')
   .replace(/\s+/g, '')
   .toUpperCase();
 
-/** ¿Es uno de los códigos vigentes? (ignora mayúsculas, tildes y espacios) */
-export const isActiveCode = (key) => ACTIVE_CODES.has(codeKey(key));
+/** Catálogo del panel (api/codigos.js): clave → { codigo, pct, tipo, activo }. */
+let catalog = null;
 
-export const isWeddingCode = (key) => Boolean(key) && !NON_WEDDING_CODES.has(codeKey(key));
+/** Carga el catálogo de códigos; con null se vuelve a las listas de respaldo. */
+export function setCodeCatalog(codes) {
+  catalog = codes ? new Map(codes.map(c => [codeKey(c.key ?? c.codigo), c])) : null;
+}
+
+/** ¿Es uno de los códigos activos? (ignora mayúsculas, tildes y espacios) */
+export const isActiveCode = (key) => (catalog
+  ? Boolean(catalog.get(codeKey(key))?.activo)
+  : ACTIVE_CODES.has(codeKey(key)));
+
+export const isWeddingCode = (key) => {
+  const k = codeKey(key);
+  if (!k) return false;
+  const known = catalog?.get(k);
+  return known ? known.tipo === 'matrimonio' : !NON_WEDDING_CODES.has(k);
+};
 
 /** Nombre de archivo seguro: "MACA&PEDRO" → "maca-y-pedro". */
 export const codeSlug = (key) => codeKey(key)

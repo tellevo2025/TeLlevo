@@ -133,15 +133,24 @@ test('el viaje de los novios se vincula a su matrimonio', async () => {
   assert.equal(progress.counted, 3);
 });
 
-test('la lista del filtro coincide con los códigos de la web y del servidor', async () => {
-  const { ACTIVE_CODES, isActiveCode } = await import('../admin/discount-code.js');
-  const { readFileSync } = await import('node:fs');
-  const codesIn = (file) => {
-    const block = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').match(/const DISCOUNT_CODES = \{([\s\S]*?)\};/)[1];
-    return [...block.matchAll(/'([^']+)':/g)].map(m => m[1]).sort();
-  };
-  const active = [...ACTIVE_CODES].sort();
-  assert.deepEqual(codesIn('src/js/main.js'), active, 'Agrega el código nuevo a ACTIVE_CODES');
-  assert.deepEqual(codesIn('api/reserva.js'), active, 'Agrega el código nuevo a ACTIVE_CODES');
-  assert.ok(isActiveCode('pepi & jp') && isActiveCode('Nati&Bri') && !isActiveCode('MACA&PEDRO') && !isActiveCode('MARIJO'));
+
+test('catálogo de códigos: el panel usa la lista guardada, con respaldo', async () => {
+  const { setCodeCatalog, isActiveCode, isWeddingCode, ACTIVE_CODES } = await import('../admin/discount-code.js');
+  const { createRequire } = await import('node:module');
+  const { INITIAL_CODES, codeKey: serverKey } = createRequire(import.meta.url)('../api/_codigos.js');
+  // Sin catálogo, el respaldo son los códigos iniciales del servidor
+  assert.deepEqual([...ACTIVE_CODES].sort(), INITIAL_CODES.map(c => serverKey(c.codigo)).sort());
+  assert.equal(serverKey(' Máca & Pedro '), codeKey('Máca & Pedro'));
+  setCodeCatalog([
+    { key: 'NUEVO&CODIGO', codigo: 'NUEVO&CODIGO', pct: 15, tipo: 'matrimonio', activo: true },
+    { key: 'PEPI&JP', codigo: 'PEPI&JP', pct: 10, tipo: 'matrimonio', activo: false },
+    { key: 'SLIER', codigo: 'SLIER', pct: 10, tipo: 'alianza', activo: true },
+  ]);
+  try {
+    assert.ok(isActiveCode('nuevo & codigo') && isWeddingCode('Nuevo&Codigo'));
+    assert.ok(!isActiveCode('PEPI&JP'), 'desactivado ya no aparece');
+    assert.ok(isActiveCode('slier') && !isWeddingCode('SLIER'));
+  } finally {
+    setCodeCatalog(null);
+  }
 });

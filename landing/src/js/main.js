@@ -775,23 +775,71 @@ const initFAQ = () => {
 };
 
 // ─── CÓDIGOS DE DESCUENTO ─────────────────────────────────────────────────────
-// Usados para la vista previa de la cotización. El servidor los valida
-// de forma independiente antes de procesar la reserva.
-const DISCOUNT_CODES = {
-  'CASAPARQUELORETO':        10,
-  'DIARIOPARAUNANOVIA':      10,
-  'MIMATRIMONIO':            25,
-  'MATRIMONIOSPORMANCAVADA': 15,
-  'MATRIFRAN&FABRI':         10,
-  'SLIER':                   10,
-  'GERMAINE&CHRISTOPHER':    10,
-  'HERNAN&CLAUDIO':          10,
-  'FELIPE&MARCELA':          10,
-  'MARIJOBODAS':             10,
-  'NATI&BRI':                10,
-  'PEPI&JP':                 10,
+// Se administran en el panel y se validan en el servidor (api/codigos.js), así la
+// lista no queda a la vista en la página. El servidor los vuelve a validar al reservar.
+const normalizeCode = (c) => String(c || '').toUpperCase().replace(/\s+/g, '');
+const CODE_CHECK_DELAY_MS = 400;
+const codeLookups  = new Map(); // código → Promise<pct | null>
+const knownCodePct = new Map(); // código → % ya confirmado por el servidor
+
+/** % de descuento ya confirmado para lo escrito (0 si no existe o aún se está revisando). */
+const discountPctFor = (raw) => knownCodePct.get(normalizeCode(raw)) ?? 0;
+
+/** Pregunta al servidor por un código. Devuelve el %, 0 si no existe, o null si no hubo conexión. */
+const lookupCode = (raw) => {
+  const key = normalizeCode(raw);
+  if (!key) return Promise.resolve(0);
+  if (!codeLookups.has(key)) {
+    codeLookups.set(key, fetch(`/api/codigos?c=${encodeURIComponent(key)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data) => {
+        const pct = data.valido ? Number(data.pct) || 0 : 0;
+        knownCodePct.set(key, pct);
+        return pct;
+      })
+      .catch(() => { codeLookups.delete(key); return null; }));
+  }
+  return codeLookups.get(key);
 };
-const normalizeCode = (c) => c.toUpperCase().replace(/\s+/g, '');
+
+/**
+ * Conecta un campo de código con su mensaje: "Revisando…", válido o no reconocido.
+ * @param {HTMLInputElement} input
+ * @param {HTMLElement|null} feedback
+ * @param {() => void} onChange  recalcula la cotización (con o sin descuento)
+ * @param {(pct: number) => string} validText
+ */
+const bindCodeField = (input, feedback, onChange, validText) => {
+  if (!input) return;
+  let timer = null;
+  let lastRequest = 0;
+  const show = (text, state = '') => {
+    if (!feedback) return;
+    feedback.textContent = text;
+    feedback.className = `codigo-feedback${state ? ` codigo-feedback--${state}` : ''}`;
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const raw = input.value;
+    const request = ++lastRequest;
+    onChange();
+    if (!raw.trim()) { show(''); return; }
+    if (knownCodePct.has(normalizeCode(raw))) {
+      const pct = knownCodePct.get(normalizeCode(raw));
+      pct > 0 ? show(validText(pct), 'valid') : show('Código no reconocido', 'invalid');
+      return;
+    }
+    show('Revisando código…');
+    timer = setTimeout(async () => {
+      const pct = await lookupCode(raw);
+      if (request !== lastRequest) return; // ya escribió otra cosa
+      if (pct === null) show('No pudimos revisar el código. Inténtalo de nuevo.', 'invalid');
+      else if (pct > 0) show(validText(pct), 'valid');
+      else show('Código no reconocido', 'invalid');
+      onChange();
+    }, CODE_CHECK_DELAY_MS);
+  });
+};
 
 // ─── PRECIOS (compartidos entre cotizador widget y formulario) ────────────────
 const PRICE_TABLE = [
@@ -886,7 +934,7 @@ const initCotizador = () => {
     const subtotal   = basePrice + stopsCost;
 
     const rawCode     = document.getElementById('codigoDescuento')?.value || '';
-    const discountPct = DISCOUNT_CODES[normalizeCode(rawCode)] || 0;
+    const discountPct = discountPctFor(rawCode);
     const discountAmt = discountPct > 0 ? Math.round(subtotal * discountPct / 100) : 0;
     const total       = subtotal - discountAmt;
 
@@ -968,24 +1016,12 @@ const initCotizador = () => {
 
   // Recalcula cuando cambian paradas o código de descuento
   document.getElementById('paradas')?.addEventListener('change', updateQuote);
-  document.getElementById('codigoDescuento')?.addEventListener('input', () => {
-    const rawCode  = document.getElementById('codigoDescuento')?.value || '';
-    const pct      = DISCOUNT_CODES[normalizeCode(rawCode)] || 0;
-    const feedback = document.getElementById('codigoDescuento-feedback');
-    if (feedback) {
-      if (rawCode.trim() && pct > 0) {
-        feedback.textContent = `✓ Código válido — ${pct}% de descuento aplicado`;
-        feedback.className   = 'codigo-feedback codigo-feedback--valid';
-      } else if (rawCode.trim()) {
-        feedback.textContent = 'Código no reconocido';
-        feedback.className   = 'codigo-feedback codigo-feedback--invalid';
-      } else {
-        feedback.textContent = '';
-        feedback.className   = 'codigo-feedback';
-      }
-    }
-    if (distanceKm !== null) updateQuote();
-  });
+  bindCodeField(
+    document.getElementById('codigoDescuento'),
+    document.getElementById('codigoDescuento-feedback'),
+    () => { if (distanceKm !== null) updateQuote(); },
+    (pct) => `✓ Código válido — ${pct}% de descuento aplicado`,
+  );
 };
 
 // ─── COTIZADOR WIDGET (sección independiente al formulario) ──────────────────
@@ -1127,7 +1163,7 @@ const initCotizadorWidget = () => {
     const stopsCost  = paidStops * STOP_COST;
     const subtotal   = basePrice + stopsCost;
     const rawCode    = document.getElementById('cot-codigo')?.value || '';
-    const discPct    = DISCOUNT_CODES[normalizeCode(rawCode)] || 0;
+    const discPct    = discountPctFor(rawCode);
     const discAmt    = discPct > 0 ? Math.round(subtotal * discPct / 100) : 0;
 
     cotQuoteData = {
@@ -1228,17 +1264,12 @@ const initCotizadorWidget = () => {
   document.getElementById('cot-paradas')?.addEventListener('change', () => {
     if (cotDistKm !== null && cotQuoteData && !cotQuoteData.sinCobertura) calculateCotQuote();
   });
-  document.getElementById('cot-codigo')?.addEventListener('input', () => {
-    const raw = document.getElementById('cot-codigo')?.value || '';
-    const pct = DISCOUNT_CODES[normalizeCode(raw)] || 0;
-    const fb  = document.getElementById('cot-codigo-feedback');
-    if (fb) {
-      if (raw.trim() && pct > 0)  { fb.textContent = `✓ Código válido — ${pct}% de descuento`; fb.className = 'codigo-feedback codigo-feedback--valid'; }
-      else if (raw.trim())         { fb.textContent = 'Código no reconocido'; fb.className = 'codigo-feedback codigo-feedback--invalid'; }
-      else                         { fb.textContent = ''; fb.className = 'codigo-feedback'; }
-    }
-    if (cotDistKm !== null && cotQuoteData && !cotQuoteData.sinCobertura) calculateCotQuote();
-  });
+  bindCodeField(
+    document.getElementById('cot-codigo'),
+    document.getElementById('cot-codigo-feedback'),
+    () => { if (cotDistKm !== null && cotQuoteData && !cotQuoteData.sinCobertura) calculateCotQuote(); },
+    (pct) => `✓ Código válido — ${pct}% de descuento`,
+  );
 
   // ── Continuar a la reserva ────────────────────────────────────────────────
   const continueToReservation = () => {
