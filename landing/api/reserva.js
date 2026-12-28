@@ -35,6 +35,7 @@ const DISCOUNT_CODES = {
   'FELIPE&MARCELA':          10,
   'MARIJOBODAS':             10,
   'NATI&BRI':                10,
+  'PEPI&JP':                 10,
 };
 
 const ipCounts       = new Map();
