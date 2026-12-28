@@ -1822,7 +1822,7 @@ el('btn-code-notify').addEventListener('click', async () => {
     el('notify-text').value = data.texto;
     el('notify-status').textContent = data.yaEnviado
       ? 'Este resultado ya se les envió. Si lo mandas de nuevo, hazlo tú por WhatsApp.'
-      : 'Puedes corregir el texto antes de enviarlo.';
+      : 'Va junto con el PDF para los novios. Puedes corregir el texto antes de enviarlo.';
     el('notify-status').classList.toggle('notify-dialog__status--warn', Boolean(data.yaEnviado));
     setNotifyBusy(false);
     el('notify-send').disabled = Boolean(data.yaEnviado);
@@ -1852,11 +1852,22 @@ el('notify-send').addEventListener('click', async () => {
   }
 });
 
-el('notify-manual').addEventListener('click', () => {
+el('notify-manual').addEventListener('click', async () => {
   const texto = el('notify-text').value.trim();
   const phone = String(notifyTrip?.telefono ?? '').replace(/\D/g, '').slice(-8);
   if (phone.length !== 8) { el('notify-status').textContent = 'La reserva de los novios no tiene un teléfono válido.'; return; }
-  window.open(`https://wa.me/569${phone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  // WhatsApp no deja adjuntar archivos desde un enlace: el PDF se descarga para adjuntarlo a mano.
+  const chat = window.open('', '_blank');
+  try {
+    const { blob, filename } = await buildCouplePdf();
+    downloadBlob(blob, filename);
+    el('notify-status').textContent = 'Se descargó el PDF: adjúntalo en el chat de WhatsApp junto al mensaje.';
+  } catch (err) {
+    console.error('PDF para los novios:', err);
+    el('notify-status').textContent = 'No se pudo generar el PDF; descárgalo con "PDF para los novios".';
+  }
+  const url = `https://wa.me/569${phone}?text=${encodeURIComponent(texto)}`;
+  if (chat) chat.location.href = url; else window.open(url, '_blank', 'noopener');
   // El avance se puede repetir; la meta y el resultado se anotan para que el bot no los mande otra vez.
   if (notifyKind !== 'avance') {
     callNoviosBot('manual').then(({ estado }) => { if (NOTIFY_RESULT[estado]) toast(...NOTIFY_RESULT[estado]); })
@@ -1876,31 +1887,37 @@ el('notify-copy').addEventListener('click', async () => {
 
 el('notify-close').addEventListener('click', () => el('notify-dialog').close());
 
+/** PDF para los novios del código activo (sin datos de contacto). */
+async function buildCouplePdf() {
+  const items = codeScopeItems();
+  const eventDate = eventDateFor(items);
+  const { buildCodeReportPdf } = await import('/admin/code-report-pdf.js');
+  const shortDate = (fecha) => {
+    const iso = toISODate(fecha);
+    return iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Sin fecha';
+  };
+  const blob = buildCodeReportPdf({
+    codeLabel: summarizeCodes(items)[0]?.label ?? currentCode,
+    eventDateLabel: longDate(eventDate),
+    issuedLabel: new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }),
+    progress: noviosProgress(items, { eventDate, today: localToday() }),
+    coupleTripLabel: (() => {
+      const trip = couplesTripsFor(currentCode, Object.values(reservations)).find(t => t.status !== 'cancelled');
+      return trip ? `reservado para el ${shortDate(trip.fecha)}` : 'aún no reservado';
+    })(),
+    reservations: items,
+    formatDate: shortDate,
+  });
+  return { blob, filename: `novios-gratis-${codeSlug(currentCode)}-${eventDate || localToday()}.pdf` };
+}
+
 el('btn-code-pdf').addEventListener('click', async () => {
   if (!requireSession() || !currentCode) return;
   const btn = el('btn-code-pdf');
   btn.disabled = true;
   try {
-    const items = codeScopeItems();
-    const eventDate = eventDateFor(items);
-    const { buildCodeReportPdf } = await import('/admin/code-report-pdf.js');
-    const shortDate = (fecha) => {
-      const iso = toISODate(fecha);
-      return iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Sin fecha';
-    };
-    const blob = buildCodeReportPdf({
-      codeLabel: summarizeCodes(items)[0]?.label ?? currentCode,
-      eventDateLabel: longDate(eventDate),
-      issuedLabel: new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }),
-      progress: noviosProgress(items, { eventDate, today: localToday() }),
-      coupleTripLabel: (() => {
-        const trip = couplesTripsFor(currentCode, Object.values(reservations)).find(t => t.status !== 'cancelled');
-        return trip ? `reservado para el ${shortDate(trip.fecha)}` : 'aún no reservado';
-      })(),
-      reservations: items,
-      formatDate: shortDate,
-    });
-    downloadBlob(blob, `novios-gratis-${codeSlug(currentCode)}-${eventDate || localToday()}.pdf`);
+    const { blob, filename } = await buildCouplePdf();
+    downloadBlob(blob, filename);
   } catch (err) {
     console.error('PDF para los novios:', err);
     toast('No se pudo generar el PDF', 'error');
