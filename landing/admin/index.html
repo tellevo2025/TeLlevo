@@ -989,7 +989,7 @@ import {
 } from '/admin/trip-format.js';
 import {
   codeKey, codeSlug, isWeddingCode, summarizeCodes, inferEventDate, noviosProgress, serviceState, SERVICE_STATE,
-  COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor,
+  COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor, isActiveCode,
 } from '/admin/discount-code.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
@@ -1580,7 +1580,8 @@ function closeCodeList() {
 
 function renderCodeList() {
   const query = codeKey(el('code-filter-input').value);
-  const all = summarizeCodes(Object.values(reservations));
+  // Solo los códigos vigentes: lo que los clientes escribieron mal o inventaron no se lista.
+  const all = summarizeCodes(Object.values(reservations)).filter(o => isActiveCode(o.key));
   codeOptions = query ? all.filter(o => o.key.includes(query)) : all;
   const list = el('code-filter-list');
   list.innerHTML = codeOptions.length
@@ -1621,7 +1622,10 @@ el('code-filter-input').addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     const option = codeOptions[activeOption] ?? (codeOptions.length === 1 ? codeOptions[0] : null);
+    const typed = codeKey(el('code-filter-input').value);
+    // Un código que no está en la lista se puede buscar igual escribiéndolo completo.
     if (option) applyCode(option.key);
+    else if (typed && summarizeCodes(Object.values(reservations)).some(o => o.key === typed)) applyCode(typed);
   } else if (e.key === 'Escape') {
     closeCodeList();
   }
@@ -1662,13 +1666,14 @@ function renderCodePanel() {
   el('code-filter-clear').hidden = !currentCode;
   if (!currentCode) { panel.hidden = true; return; }
   const items = codeScopeItems();
-  const wedding = isWeddingCode(currentCode);
+  const wedding = isWeddingCode(currentCode) && isActiveCode(currentCode);
   const label = summarizeCodes(items)[0]?.label ?? currentCode;
   // Al abrir el panel con ?codigo= en la URL, el campo muestra el código como lo escriben los invitados.
   if (document.activeElement !== el('code-filter-input')) el('code-filter-input').value = label;
   panel.hidden = false;
   el('code-panel-code').textContent = label;
-  el('code-panel-kind').textContent = wedding ? 'Matrimonio' : currentCode === 'MIMATRIMONIO' ? 'Código de novios' : 'Alianza';
+  el('code-panel-kind').textContent = !isActiveCode(currentCode) ? 'Código no vigente'
+    : wedding ? 'Matrimonio' : currentCode === COUPLES_CODE ? 'Código de novios' : 'Alianza';
   el('code-panel-count').textContent = `${items.length} reserva${items.length === 1 ? '' : 's'}${currentDateFilter ? ' este día' : ''}`;
   el('btn-code-pdf').hidden = !wedding;
   el('btn-code-notify').hidden = !(wedding && activeCoupleTrip());
@@ -1909,7 +1914,7 @@ el('btn-code-xlsx').addEventListener('click', async () => {
   const btn = el('btn-code-xlsx');
   btn.disabled = true;
   try {
-    const wedding = isWeddingCode(currentCode);
+    const wedding = isWeddingCode(currentCode) && isActiveCode(currentCode);
     // En un matrimonio se agrega el viaje de sus novios, marcado para que no se confunda con un invitado.
     const coupleTrips = wedding ? couplesTripsFor(currentCode, Object.values(reservations)) : [];
     const items = [...codeScopeItems(), ...coupleTrips].sort((a, b) => (toISODate(a.fecha) || '').localeCompare(toISODate(b.fecha) || '') || timeKey(a.hora).localeCompare(timeKey(b.hora)));
@@ -2278,7 +2283,7 @@ const detailRow = (label, value, modifier = '') => `
 /** Selector para indicar de qué matrimonio son los novios de un viaje MIMATRIMONIO. */
 function coupleLinkSection(r) {
   const current = codeKey(r.matrimonioCodigo);
-  const choices = weddingChoicesFor(r, Object.values(reservations), toISODate);
+  const choices = weddingChoicesFor(r, Object.values(reservations), toISODate, isActiveCode);
   const known = choices.some(c => c.key === current);
   const options = choices.map(c =>
     `<option value="${escHtml(c.key)}" ${c.key === current ? 'selected' : ''}>${escHtml(c.label)} · ${c.count} reserva${c.count === 1 ? '' : 's'}${c.sameDay ? ' · mismo día' : ''}</option>`).join('');

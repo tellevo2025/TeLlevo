@@ -9,6 +9,26 @@
 export const NOVIOS_GRATIS_GOAL = 8;
 
 /**
+ * Códigos vigentes: los mismos de src/js/main.js y api/reserva.js (una prueba lo revisa).
+ * Al agregar un código nuevo allá, agrégalo también aquí. Los demás que escribieron
+ * los clientes no aparecen en la lista del filtro.
+ */
+export const ACTIVE_CODES = new Set([
+  'CASAPARQUELORETO',
+  'DIARIOPARAUNANOVIA',
+  'MIMATRIMONIO',
+  'MATRIMONIOSPORMANCAVADA',
+  'MATRIFRAN&FABRI',
+  'SLIER',
+  'GERMAINE&CHRISTOPHER',
+  'HERNAN&CLAUDIO',
+  'FELIPE&MARCELA',
+  'MARIJOBODAS',
+  'NATI&BRI',
+  'PEPI&JP',
+]);
+
+/**
  * Códigos que no son de un matrimonio: alianzas comerciales y el código de los propios novios.
  * Van ya normalizados (ver codeKey). Todo código que no esté aquí se trata como matrimonio.
  */
@@ -33,6 +53,9 @@ export const codeKey = (code) => String(code ?? '')
   .replace(/[\u0300-\u036f]/g, '')
   .replace(/\s+/g, '')
   .toUpperCase();
+
+/** ¿Es uno de los códigos vigentes? (ignora mayúsculas, tildes y espacios) */
+export const isActiveCode = (key) => ACTIVE_CODES.has(codeKey(key));
 
 export const isWeddingCode = (key) => Boolean(key) && !NON_WEDDING_CODES.has(codeKey(key));
 
@@ -188,10 +211,10 @@ export const couplesTripsFor = (weddingKey, reservations) => reservations
  * su evento el mismo día que el viaje (lo más probable), luego el resto por uso.
  * @returns {Array<{key: string, label: string, count: number, eventDate: string, sameDay: boolean}>}
  */
-export function weddingChoicesFor(trip, reservations, toISODate = (v) => v) {
+export function weddingChoicesFor(trip, reservations, toISODate = (v) => v, allowed = () => true) {
   const tripDay = toISODate(trip?.fecha);
   return summarizeCodes(reservations)
-    .filter(o => isWeddingCode(o.key))
+    .filter(o => isWeddingCode(o.key) && allowed(o.key))
     .map(o => {
       const eventDate = inferEventDate(reservations.filter(r => codeKey(r.codigoDescuento) === o.key), toISODate);
       return { ...o, eventDate, sameDay: Boolean(tripDay) && eventDate === tripDay };

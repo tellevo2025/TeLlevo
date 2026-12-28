@@ -132,3 +132,16 @@ test('el viaje de los novios se vincula a su matrimonio', async () => {
   const progress = noviosProgress(all.filter(r => codeKey(r.codigoDescuento) === 'MACA&PEDRO'), { eventDate: EVENT, today: '2027-01-01' });
   assert.equal(progress.counted, 3);
 });
+
+test('la lista del filtro coincide con los códigos de la web y del servidor', async () => {
+  const { ACTIVE_CODES, isActiveCode } = await import('../admin/discount-code.js');
+  const { readFileSync } = await import('node:fs');
+  const codesIn = (file) => {
+    const block = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').match(/const DISCOUNT_CODES = \{([\s\S]*?)\};/)[1];
+    return [...block.matchAll(/'([^']+)':/g)].map(m => m[1]).sort();
+  };
+  const active = [...ACTIVE_CODES].sort();
+  assert.deepEqual(codesIn('src/js/main.js'), active, 'Agrega el código nuevo a ACTIVE_CODES');
+  assert.deepEqual(codesIn('api/reserva.js'), active, 'Agrega el código nuevo a ACTIVE_CODES');
+  assert.ok(isActiveCode('pepi & jp') && isActiveCode('Nati&Bri') && !isActiveCode('MACA&PEDRO') && !isActiveCode('MARIJO'));
+});
