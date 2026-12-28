@@ -461,6 +461,8 @@ const showResult = (type) => {
         const fmt = n => '$' + Number(n).toLocaleString('es-CL');
         document.getElementById('rq-km').textContent    = `${q.distanciaKm} km`;
         document.getElementById('rq-base').textContent  = fmt(q.precioBase);
+        const baseLabel = document.getElementById('rq-base-label');
+        if (baseLabel) baseLabel.textContent = q.tarifaFecha ? `Precio base (${q.tarifaFecha.dia}, ×${factorLabel(q.tarifaFecha.factor)})` : 'Precio base';
 
         const discRow = document.getElementById('rq-discount-row');
         discRow.hidden = !q.descuento;
@@ -630,7 +632,15 @@ const initForm = () => {
       patente:      document.getElementById('patente').value.trim().toUpperCase(),
       transmision:  document.getElementById('transmision').value,
       seguro:       document.getElementById('seguro').value,
-      cotizacionData: document.getElementById('cotizacion-data').value,
+      cotizacionData: (() => {
+        // La tarifa del día se aplica con la fecha elegida (ej. 1 de enero ×2)
+        const dataEl = document.getElementById('cotizacion-data');
+        try {
+          const quote = applyDateRate(JSON.parse(dataEl.value || 'null'), document.getElementById('fechaViaje').value);
+          if (quote) dataEl.value = JSON.stringify(quote);
+        } catch { /* cotización vacía: se envía tal cual */ }
+        return dataEl.value;
+      })(),
     }), playBookingSequence()]);
     setLoading(false);
     showResult(result === '✅' ? 'success' : result === '⛔' ? 'full' : 'error');
@@ -798,6 +808,50 @@ const PRICE_TABLE = [
 const STOP_COST    = 5000;
 const getBasePrice = (km) => { for (const r of PRICE_TABLE) if (km <= r.max) return r.price; return null; };
 const getFreeStops = (km) => (km < 35 ? 1 : 2);
+
+// ─── TARIFAS POR FECHA ────────────────────────────────────────────────────────
+// Días con tarifa especial: el precio base y las paradas se multiplican solo para
+// los viajes de ese día (MM-DD). El descuento del código se calcula sobre ese valor.
+const DATE_RATES = {
+  '01-01': { factor: 2.2, label: '1 de enero' },
+};
+/** "2.2" → "2,2", como se escribe en Chile. */
+const factorLabel = (factor) => String(factor).replace('.', ',');
+const dateRateFor = (isoDate) => DATE_RATES[String(isoDate || '').slice(5, 10)] ?? null;
+
+/**
+ * Ajusta una cotización a la fecha del viaje. Guarda los valores normales en
+ * `tarifaFecha.normal`, así se puede recalcular si cambia la fecha sin duplicar el recargo.
+ * @param {object} quote  cotización (cotizacion-data)
+ * @param {string} isoDate  fecha del viaje AAAA-MM-DD
+ */
+const applyDateRate = (quote, isoDate) => {
+  if (!quote || quote.sinCobertura || !quote.precioBase) return quote;
+  const { tarifaFecha, ...rest } = quote;
+  const normal = tarifaFecha?.normal ?? { precioBase: quote.precioBase, costoParadas: quote.costoParadas || 0 };
+  const rate = dateRateFor(isoDate);
+  const factor = rate?.factor ?? 1;
+  const precioBase   = Math.round(normal.precioBase * factor);
+  const costoParadas = Math.round(normal.costoParadas * factor);
+  const subtotal     = precioBase + costoParadas;
+  const descuento    = quote.descuentoPct > 0 ? Math.round(subtotal * quote.descuentoPct / 100) : 0;
+  return {
+    ...rest, precioBase, costoParadas, descuento, total: subtotal - descuento,
+    ...(rate ? { tarifaFecha: { factor, dia: rate.label, normal } } : {}),
+  };
+};
+
+/** Aviso de la tarifa especial en el cotizador, solo durante el mes previo a la fecha. */
+const upcomingDateRateNote = (today = new Date()) => {
+  for (const [mmdd, rate] of Object.entries(DATE_RATES)) {
+    const [mm, dd] = mmdd.split('-').map(Number);
+    let target = new Date(today.getFullYear(), mm - 1, dd);
+    if (target < new Date(today.getFullYear(), today.getMonth(), today.getDate())) target = new Date(today.getFullYear() + 1, mm - 1, dd);
+    const days = (target - today) / 864e5;
+    if (days <= 31) return `* Los viajes del ${rate.label} tienen tarifa ×${factorLabel(rate.factor)}.`;
+  }
+  return '';
+};
 
 // ─── COTIZADOR CON GOOGLE MAPS ────────────────────────────────────────────────
 const initCotizador = () => {
@@ -1052,6 +1106,7 @@ const initCotizadorWidget = () => {
       <div class="cotizador__result-row"><span>Paradas</span><span>${stopsText}</span></div>
       <div class="cotizador__result-row cotizador__result-row--total"><span>Total estimado</span><span>${fmt(q.total)}</span></div>
       <p class="cotizador__result-note">* Valor referencial, sujeto a confirmación por nuestro equipo.</p>
+      ${upcomingDateRateNote() ? `<p class="cotizador__result-note">${upcomingDateRateNote()}</p>` : ''}
       <button type="button" class="btn btn--primary btn--lg cotizador__continue" id="cot-continue">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
         Me interesa — Reservar ahora
