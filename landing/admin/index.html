@@ -228,6 +228,27 @@
     .code-panel__couple-link:hover, .code-panel__couple-link:focus-visible { color: var(--gold-b); }
     .couple-link__hint { margin-top: 6px; font-size: .76rem; color: var(--muted); }
 
+    /* ── Mensaje de Novios Gratis para los novios ── */
+    .notify-dialog {
+      width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 18px;
+      background: var(--surface); color: var(--text); border: 1px solid rgba(201,168,76,.35); border-radius: var(--radius-lg);
+      box-shadow: 0 18px 50px rgba(0,0,0,.5);
+    }
+    .notify-dialog::backdrop { background: rgba(5,11,22,.7); }
+    .notify-dialog__title { margin: 0 0 4px; font-size: 1.05rem; font-weight: 700; color: var(--gold); }
+    .notify-dialog__to { margin: 0 0 12px; font-size: .8rem; color: var(--muted); }
+    .notify-dialog__text {
+      width: 100%; min-height: 190px; padding: 10px 12px; resize: vertical;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+      font: inherit; font-size: .88rem; line-height: 1.5; outline: none;
+    }
+    .notify-dialog__text:focus { border-color: var(--gold); }
+    .notify-dialog__status { min-height: 1.4em; margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
+    .notify-dialog__status--warn { color: var(--gold-b); }
+    .notify-dialog__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .notify-dialog__actions .btn-primary, .notify-dialog__actions .btn-secondary--wide { flex: 1 1 100%; }
+    .notify-dialog__actions .btn-secondary { flex: 1 1 0; }
+
     /* ════════════════════════════════════
        RESERVATION CARDS
     ════════════════════════════════════ */
@@ -706,12 +727,29 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           PDF para los novios
         </button>
+        <button id="btn-code-notify" class="btn-download" title="Mensaje de WhatsApp para los novios: avance o resultado final" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg>
+          Avisar a los novios
+        </button>
         <button id="btn-code-xlsx" class="btn-download" title="Excel interno con todos los datos de las reservas">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Excel interno
         </button>
       </div>
     </section>
+    <dialog class="notify-dialog" id="notify-dialog" aria-labelledby="notify-title">
+      <h2 class="notify-dialog__title" id="notify-title">Mensaje para los novios</h2>
+      <p class="notify-dialog__to" id="notify-to"></p>
+      <label class="sr-only" for="notify-text">Texto del mensaje</label>
+      <textarea class="notify-dialog__text" id="notify-text"></textarea>
+      <p class="notify-dialog__status" id="notify-status" role="status"></p>
+      <div class="notify-dialog__actions">
+        <button type="button" class="btn-primary" id="notify-send">Enviar por el bot</button>
+        <button type="button" class="btn-secondary btn-secondary--wide" id="notify-manual">Mandarlo yo por WhatsApp</button>
+        <button type="button" class="btn-secondary" id="notify-copy">Copiar</button>
+        <button type="button" class="btn-secondary" id="notify-close">Cerrar</button>
+      </div>
+    </dialog>
     <div class="download-all-wrap">
       <button id="btn-download-all" class="btn-download btn-download--full" title="Descargar todas las reservas">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1633,6 +1671,7 @@ function renderCodePanel() {
   el('code-panel-kind').textContent = wedding ? 'Matrimonio' : currentCode === 'MIMATRIMONIO' ? 'Código de novios' : 'Alianza';
   el('code-panel-count').textContent = `${items.length} reserva${items.length === 1 ? '' : 's'}${currentDateFilter ? ' este día' : ''}`;
   el('btn-code-pdf').hidden = !wedding;
+  el('btn-code-notify').hidden = !(wedding && activeCoupleTrip());
   el('code-event-date-wrap').hidden = !wedding;
   el('novios-progress').hidden = !wedding;
   renderCouplePanel(wedding);
@@ -1710,6 +1749,127 @@ const requireSession = () => {
   toast('Inicia sesión como administrador para descargar', 'error');
   return false;
 };
+
+// ── Avisar a los novios (WhatsApp) ─────────────────────────────────────────
+// El bot arma el mensaje (avance, meta lograda o resultado final con los datos de
+// transferencia, que solo él conoce). Se puede editar y mandar por el bot o a mano.
+const BOT_NOVIOS_URL = 'https://tellevo-bot.vercel.app/api/novios';
+const NOTIFY_TITLE = {
+  avance: 'Avance de Novios Gratis', logrado: 'Meta alcanzada',
+  'final-si': 'Resultado final: meta lograda', 'final-no': 'Resultado final: meta no lograda',
+};
+const NOTIFY_RESULT = {
+  'enviado':      ['Mensaje enviado a los novios por WhatsApp', 'success'],
+  'ya-enviado':   ['Ese resultado ya se les había enviado', 'info'],
+  'anotado':      ['Listo: el bot no les mandará este mensaje de nuevo', 'info'],
+  'contacto':     ['Los tienes en tus contactos: te mandé el mensaje a tu correo', 'info'],
+  'correo':       ['Pasaron más de 24 h sin que escriban: te mandé el mensaje a tu correo', 'info'],
+  'apagado':      ['El bot está apagado: usa "Mandarlo yo por WhatsApp"', 'error'],
+  'sin-telefono': ['⚠ La reserva de los novios no tiene un teléfono válido', 'error'],
+  'fallo':        ['⚠ Falló el WhatsApp. Revisa tu correo o mándalo tú', 'error'],
+};
+let notifyTrip = null;
+let notifyKind = '';
+
+function activeCoupleTrip() {
+  return couplesTripsFor(currentCode, Object.values(reservations)).find(r => r.status !== 'cancelled') ?? null;
+}
+
+async function callNoviosBot(accion, extra = {}) {
+  await _ensureFreshToken();
+  const res = await fetch(BOT_NOVIOS_URL, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${window._fbToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: notifyTrip.id, accion, fechaEvento: eventDateFor(codeScopeItems()), ...extra }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !data.estado) throw new Error(`Bot ${res.status}`);
+  return data;
+}
+
+function setNotifyBusy(busy) {
+  ['notify-send', 'notify-manual', 'notify-copy'].forEach(id => { el(id).disabled = busy; });
+}
+
+el('btn-code-notify').addEventListener('click', async () => {
+  if (!requireSession() || !currentCode) return;
+  notifyTrip = activeCoupleTrip();
+  if (!notifyTrip) { toast('Primero vincula el viaje de los novios a este matrimonio', 'error'); return; }
+  const dialog = el('notify-dialog');
+  el('notify-title').textContent = 'Mensaje para los novios';
+  el('notify-to').textContent = `Para ${notifyTrip.nombre || 'los novios'} · ${notifyTrip.telefono || 'sin teléfono'}`;
+  el('notify-text').value = '';
+  el('notify-status').textContent = 'Preparando el mensaje…';
+  el('notify-status').classList.remove('notify-dialog__status--warn');
+  setNotifyBusy(true);
+  dialog.showModal();
+  try {
+    const data = await callNoviosBot('ver');
+    if (data.estado !== 'ok') {
+      el('notify-status').textContent = data.estado === 'sin-datos'
+        ? 'Faltan los datos de transferencia en el bot.'
+        : 'No se pudo preparar el mensaje. Revisa que el viaje de los novios siga vinculado.';
+      el('notify-status').classList.add('notify-dialog__status--warn');
+      return;
+    }
+    notifyKind = data.tipo;
+    el('notify-title').textContent = NOTIFY_TITLE[data.tipo] ?? 'Mensaje para los novios';
+    el('notify-text').value = data.texto;
+    el('notify-status').textContent = data.yaEnviado
+      ? 'Este resultado ya se les envió. Si lo mandas de nuevo, hazlo tú por WhatsApp.'
+      : 'Puedes corregir el texto antes de enviarlo.';
+    el('notify-status').classList.toggle('notify-dialog__status--warn', Boolean(data.yaEnviado));
+    setNotifyBusy(false);
+    el('notify-send').disabled = Boolean(data.yaEnviado);
+    el('notify-text').focus();
+  } catch (e) {
+    console.error('Novios message error:', e);
+    el('notify-status').textContent = 'No se pudo conectar con el bot. Intenta de nuevo en un rato.';
+    el('notify-status').classList.add('notify-dialog__status--warn');
+  }
+});
+
+el('notify-send').addEventListener('click', async () => {
+  const texto = el('notify-text').value.trim();
+  if (!texto) { el('notify-status').textContent = 'El mensaje está vacío.'; return; }
+  setNotifyBusy(true);
+  el('notify-status').textContent = 'Enviando…';
+  try {
+    const { estado } = await callNoviosBot('enviar', { texto });
+    const [msg, type] = NOTIFY_RESULT[estado] ?? NOTIFY_RESULT.fallo;
+    toast(msg, type);
+    if (estado === 'apagado' || estado === 'fallo') { el('notify-status').textContent = msg; setNotifyBusy(false); return; }
+    el('notify-dialog').close();
+  } catch (e) {
+    console.error('Novios send error:', e);
+    el('notify-status').textContent = 'No se pudo enviar. Usa "Mandarlo yo por WhatsApp".';
+    setNotifyBusy(false);
+  }
+});
+
+el('notify-manual').addEventListener('click', () => {
+  const texto = el('notify-text').value.trim();
+  const phone = String(notifyTrip?.telefono ?? '').replace(/\D/g, '').slice(-8);
+  if (phone.length !== 8) { el('notify-status').textContent = 'La reserva de los novios no tiene un teléfono válido.'; return; }
+  window.open(`https://wa.me/569${phone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  // El avance se puede repetir; la meta y el resultado se anotan para que el bot no los mande otra vez.
+  if (notifyKind !== 'avance') {
+    callNoviosBot('manual').then(({ estado }) => { if (NOTIFY_RESULT[estado]) toast(...NOTIFY_RESULT[estado]); })
+      .catch(e => console.error('Novios manual mark error:', e));
+  }
+});
+
+el('notify-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(el('notify-text').value);
+    el('notify-status').textContent = 'Mensaje copiado.';
+  } catch {
+    el('notify-text').select();
+    el('notify-status').textContent = 'Selecciónalo y cópialo con el teclado.';
+  }
+});
+
+el('notify-close').addEventListener('click', () => el('notify-dialog').close());
 
 el('btn-code-pdf').addEventListener('click', async () => {
   if (!requireSession() || !currentCode) return;
