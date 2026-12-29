@@ -102,6 +102,9 @@ const initModal = () => {
 };
 
 // ─── CALENDARIO PERSONALIZADO ─────────────────────────────────────────────────
+/** Lo define initCalendar: deja elegida una fecha (AAAA-MM-DD) en el calendario del formulario. */
+let selectCalendarDate = () => {};
+
 const initCalendar = () => {
   const widget    = document.getElementById('calendar-widget');
   const daysEl    = document.getElementById('cal-days');
@@ -185,6 +188,21 @@ const initCalendar = () => {
 
       daysEl.appendChild(btn);
     }
+  };
+
+  // El cotizador deja elegida en el formulario la fecha que ya puso.
+  selectCalendarDate = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    if (!y || date < today) return;
+    hiddenInput.value = iso;
+    current = new Date(y, m - 1, 1);
+    document.getElementById('fechaViaje-error').textContent = '';
+    document.getElementById('hora-section').hidden = false;
+    document.getElementById('horaViaje').value = '';
+    updateBookingCutoff();
+    selectedEl.textContent = `Fecha seleccionada: ${d} de ${months[m - 1]} de ${y}`;
+    render();
   };
 
   document.getElementById('cal-prev').addEventListener('click', () => {
@@ -920,6 +938,11 @@ const DATE_RATES = {
 };
 /** "2.2" → "2,2", como se escribe en Chile. */
 const factorLabel = (factor) => String(factor).replace('.', ',');
+/** "2027-01-01" → "viernes 1 de enero de 2027" */
+const longDateLabel = (iso) => (iso
+  ? new Date(`${iso}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  : '—');
+const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateRateFor = (isoDate) => DATE_RATES[String(isoDate || '').slice(5, 10)] ?? null;
 
 /**
@@ -942,18 +965,6 @@ const applyDateRate = (quote, isoDate) => {
     ...rest, precioBase, costoParadas, descuento, total: subtotal - descuento,
     ...(rate ? { tarifaFecha: { factor, dia: rate.label, normal } } : {}),
   };
-};
-
-/** Aviso de la tarifa especial en el cotizador, solo durante el mes previo a la fecha. */
-const upcomingDateRateNote = (today = new Date()) => {
-  for (const [mmdd, rate] of Object.entries(DATE_RATES)) {
-    const [mm, dd] = mmdd.split('-').map(Number);
-    let target = new Date(today.getFullYear(), mm - 1, dd);
-    if (target < new Date(today.getFullYear(), today.getMonth(), today.getDate())) target = new Date(today.getFullYear() + 1, mm - 1, dd);
-    const days = (target - today) / 864e5;
-    if (days <= 31) return `* Los viajes del ${rate.label} tienen tarifa ×${factorLabel(rate.factor)}.`;
-  }
-  return '';
 };
 
 // ─── COTIZADOR CON GOOGLE MAPS ────────────────────────────────────────────────
@@ -1192,12 +1203,12 @@ const initCotizadorWidget = () => {
         Tu cotización estimada
       </div>
       <div class="cotizador__result-row"><span>Distancia</span><span>${q.distanciaKm} km</span></div>
-      <div class="cotizador__result-row"><span>Precio base</span><span>${fmt(q.precioBase)}</span></div>
+      <div class="cotizador__result-row"><span>Fecha</span><span>${escapeText(longDateLabel(q.fechaViaje))}</span></div>
+      <div class="cotizador__result-row"><span>${q.tarifaFecha ? `Precio base (${q.tarifaFecha.dia}, ×${factorLabel(q.tarifaFecha.factor)})` : 'Precio base'}</span><span>${fmt(q.precioBase)}</span></div>
       ${discRow}
       <div class="cotizador__result-row"><span>Paradas</span><span>${stopsText}</span></div>
       <div class="cotizador__result-row cotizador__result-row--total"><span>Total estimado</span><span>${fmt(q.total)}</span></div>
       <p class="cotizador__result-note">* Valor referencial, sujeto a confirmación por nuestro equipo.</p>
-      ${upcomingDateRateNote() ? `<p class="cotizador__result-note">${upcomingDateRateNote()}</p>` : ''}
       <button type="button" class="btn btn--primary btn--lg cotizador__continue" id="cot-continue">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
         Me interesa — Reservar ahora
@@ -1234,6 +1245,9 @@ const initCotizadorWidget = () => {
       descuento:     discAmt,
       total:         subtotal - discAmt,
     };
+    // La tarifa depende del día (ej. 1 de enero ×2,2)
+    const fecha = document.getElementById('cot-fecha')?.value || '';
+    cotQuoteData = { ...applyDateRate(cotQuoteData, fecha), fechaViaje: fecha };
     renderCotResult();
   };
 
@@ -1241,6 +1255,12 @@ const initCotizadorWidget = () => {
     const originVal = originInput.value.trim();
     const destVal   = destInput.value.trim();
     if (!originVal || !destVal) return;
+    const fechaEl = document.getElementById('cot-fecha');
+    if (fechaEl && !fechaEl.value) {
+      document.getElementById('cot-fecha-error').textContent = 'Elige la fecha del servicio para darte el valor correcto.';
+      fechaEl.focus();
+      return;
+    }
 
     const origin = originPlace?.place_id       ? { placeId: originPlace.place_id }
       : originPlace?.geometry?.location        ? originPlace.geometry.location
@@ -1316,6 +1336,15 @@ const initCotizadorWidget = () => {
 
   calcBtn?.addEventListener('click', runDistanceCalc);
 
+  const cotFecha = document.getElementById('cot-fecha');
+  if (cotFecha) {
+    cotFecha.min = santiagoNow().date;
+    cotFecha.addEventListener('change', () => {
+      document.getElementById('cot-fecha-error').textContent = '';
+      if (cotDistKm !== null && cotQuoteData && !cotQuoteData.sinCobertura) calculateCotQuote();
+    });
+  }
+
   document.getElementById('cot-paradas')?.addEventListener('change', () => {
     if (cotDistKm !== null && cotQuoteData && !cotQuoteData.sinCobertura) calculateCotQuote();
   });
@@ -1384,6 +1413,7 @@ const initCotizadorWidget = () => {
     }).catch(() => {});
 
     if (cotDataEl) cotDataEl.value = JSON.stringify(cotQuoteData);
+    if (cotQuoteData.fechaViaje) selectCalendarDate(cotQuoteData.fechaViaje);
 
     const paradaSectionForm = document.getElementById('parada-section');
     if (paradaSectionForm && cotQuoteData.distanciaKm) {

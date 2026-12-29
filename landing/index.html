@@ -1354,6 +1354,15 @@
             </div>
 
             <div class="form-group">
+              <label class="form-group__label" for="cot-fecha">
+                <span class="cot-step" aria-hidden="true">3</span> Fecha del servicio <span class="form-group__required" aria-hidden="true">*</span>
+              </label>
+              <input class="form-group__input" type="date" id="cot-fecha" required aria-describedby="cot-fecha-hint cot-fecha-error">
+              <span class="form-group__hint" id="cot-fecha-hint">El día en que te recogemos. Si es de madrugada, elige ese día (ej. sábado 02:00 → sábado).</span>
+              <span class="form-group__error" id="cot-fecha-error" role="alert" aria-live="polite"></span>
+            </div>
+
+            <div class="form-group">
               <label class="form-group__label" for="cot-codigo">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                 Código de descuento <span class="form-group__optional">(opcional)</span>
