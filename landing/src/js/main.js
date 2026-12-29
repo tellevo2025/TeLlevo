@@ -171,6 +171,7 @@ const initCalendar = () => {
           const horaSection = document.getElementById('hora-section');
           horaSection.hidden = false;
           document.getElementById('horaViaje').value = '';
+          updateBookingCutoff();
 
           // Actualizar texto de fecha seleccionada
           const [y, m, dd2] = dateStr.split('-');
@@ -202,13 +203,65 @@ const initCalendar = () => {
   render();
 };
 
+// ─── LÍMITE DE RESERVA NOCTURNA ───────────────────────────────────────────────
+// Desde las 20:00 hasta las 06:00 no se reservan por la web los viajes de esa misma
+// noche (hasta las 06:00): se derivan a WhatsApp para revisar disponibilidad.
+// Ej.: viernes 21:00 → sábado 02:00 va a WhatsApp; sábado 23:00 sí se reserva.
+// api/reserva.js aplica la misma regla. Siempre con la hora de Santiago.
+const BOOKING_CUTOFF_HOUR = 20;
+const NIGHT_END = '06:00';
+const WHATSAPP_NUMBER = '56954873548';
+
+/** Fecha (AAAA-MM-DD) y hora (HH:MM) actuales en Santiago, sin importar el reloj del equipo. */
+const santiagoNow = (date = new Date()) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).map(p => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, hour: Number(parts.hour) };
+};
+
+const nextDayISO = (iso) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * ¿Se puede reservar este viaje por la web ahora?
+ * @returns {'ok' | 'pasada' | 'whatsapp'}
+ */
+const bookingSlotStatus = (fecha, hora, now = santiagoNow()) => {
+  if (!fecha || !hora) return 'ok';
+  const slot = `${fecha} ${hora}`;
+  if (slot <= `${now.date} ${now.time}`) return 'pasada';
+  const nightLimit = now.hour >= BOOKING_CUTOFF_HOUR ? `${nextDayISO(now.date)} ${NIGHT_END}`
+    : now.time < NIGHT_END ? `${now.date} ${NIGHT_END}` : null;
+  return nightLimit && slot < nightLimit ? 'whatsapp' : 'ok';
+};
+
+/** Muestra u oculta el aviso de WhatsApp según la fecha y hora elegidas. */
+const updateBookingCutoff = () => {
+  const fecha = document.getElementById('fechaViaje')?.value;
+  const hora  = document.getElementById('horaViaje')?.value;
+  const box   = document.getElementById('booking-cutoff');
+  const errEl = document.getElementById('horaViaje-error');
+  const status = bookingSlotStatus(fecha, hora);
+  if (box) box.hidden = status !== 'whatsapp';
+  if (status === 'whatsapp') {
+    const [y, m, d] = fecha.split('-');
+    const text = `Hola TeLlevo, quiero un chofer de reemplazo para el ${d}-${m}-${y} a las ${hora}. ¿Tienen disponibilidad?`;
+    document.getElementById('booking-cutoff-link').href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  }
+  if (errEl) errEl.textContent = status === 'pasada' ? 'Esa hora ya pasó. Elige otra hora o fecha.' : '';
+  return status;
+};
+
 // ─── HORAS ────────────────────────────────────────────────────────────────────
 const initHoras = () => {
   const select = document.getElementById('horaViaje');
   if (!select) return;
-  select.addEventListener('change', () => {
-    document.getElementById('horaViaje-error').textContent = '';
-  });
+  select.addEventListener('change', updateBookingCutoff);
 };
 
 
@@ -224,6 +277,8 @@ const stepValidators = {
     if (!document.getElementById('horaViaje').value) {
       document.getElementById('horaViaje-error').textContent = 'Selecciona la hora de recogida.';
       ok = false;
+    } else if (ok && updateBookingCutoff() !== 'ok') {
+      ok = false; // la hora ya pasó, o es esta noche después de las 20:00 (va a WhatsApp)
     }
     return ok;
   },

@@ -31,6 +31,32 @@ const RATE_WINDOW_MS = 60 * 60 * 1000;
 const RATE_MAX       = 5;
 const normalizeCode  = (c) => (c || '').toUpperCase().replace(/\s+/g, '');
 
+// ── Límite de reserva nocturna (hora de Santiago) ──────────────────────────
+const BOOKING_CUTOFF_HOUR = 20;
+const NIGHT_END = '06:00';
+function santiagoNow(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, hour: Number(parts.hour) };
+}
+const nextDayISO = (iso) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+/** 'ok' | 'pasada' | 'whatsapp' — ver bookingSlotStatus en src/js/main.js */
+function bookingSlotStatus(fecha, hora, now = santiagoNow()) {
+  const h = String(hora || '').padStart(5, '0').slice(0, 5);
+  if (!fecha || !hora) return 'ok';
+  const slot = `${fecha} ${h}`;
+  if (slot <= `${now.date} ${now.time}`) return 'pasada';
+  const nightLimit = now.hour >= BOOKING_CUTOFF_HOUR ? `${nextDayISO(now.date)} ${NIGHT_END}`
+    : now.time < NIGHT_END ? `${now.date} ${NIGHT_END}` : null;
+  return nightLimit && slot < nightLimit ? 'whatsapp' : 'ok';
+}
+
 // ── Datos obligatorios ─────────────────────────────────────────────────────
 // La landing ya los exige paso a paso, pero el servidor es la última barrera:
 // una reserva sin estos datos no se guarda ni se envía a correos/calendario.
@@ -85,6 +111,15 @@ module.exports = async function handler(req, res) {
   if (missing.length) {
     console.warn('Reserva rechazada por datos incompletos:', missing.join(', '));
     return res.status(422).send(`⚠ Faltan datos: ${missing.join(', ')}`);
+  }
+
+  // Misma regla que el formulario (src/js/main.js, bookingSlotStatus): desde las 20:00
+  // hasta las 06:00 los viajes de esa noche se coordinan por WhatsApp.
+  const slotStatus = bookingSlotStatus(params.get('fechaViaje'), params.get('horaViaje'));
+  if (slotStatus !== 'ok') {
+    return res.status(422).send(slotStatus === 'pasada'
+      ? '⚠ Esa hora ya pasó.'
+      : '⚠ Después de las 20:00 los viajes de esta noche se coordinan por WhatsApp.');
   }
 
   const rawCode     = normalizeCode(params.get('codigoDescuento') || '');
@@ -177,3 +212,4 @@ module.exports = async function handler(req, res) {
 
   return res.status(200).setHeader('Content-Type', 'text/plain').send('✅');
 };
+
