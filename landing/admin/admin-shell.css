@@ -1,0 +1,190 @@
+/* ==========================================================================
+   TeLlevo Admin — estructura (menú lateral), tokens de estado y componentes
+   nuevos: pago al chofer, Operaciones, vans y Pagos.
+   Los estilos antiguos siguen dentro de index.html; este archivo se carga después.
+   ========================================================================== */
+
+:root {
+  /* ── Marca ── */
+  --bg:          #07111F;          /* azul marino casi negro */
+  --surface:     #0D1F3C;
+  --surface-2:   #112240;
+  --surface-3:   #16294A;
+  --border:      #1B3A6B;
+  --border-soft: rgba(27, 58, 107, .6);
+  --gold:        #C9A84C;
+  --gold-b:      #F0C040;
+  --gold-pale:   #F5DFA0;
+  --gradient-gold: linear-gradient(135deg, #C9A84C 0%, #F0C040 50%, #C9A84C 100%);
+  --text:        #E8EAF0;
+  --text-strong: #FFFFFF;
+  --muted:       #8892A4;        /* 5.3:1 sobre --surface */
+
+  /* ── Estados (siempre acompañados de texto) ── */
+  --state-ok:       #48BB78;     /* confirmado / pagado */
+  --state-ok-bg:    rgba(72, 187, 120, .14);
+  --state-danger:   #FC8181;     /* cancelado / perdido / alerta */
+  --state-danger-bg: rgba(252, 129, 129, .12);
+  --state-info:     #4A9EFF;     /* cotizado */
+  --state-info-bg:  rgba(74, 158, 255, .14);
+  --state-warn:     #F5A623;     /* pendiente */
+  --state-warn-bg:  rgba(245, 166, 35, .14);
+
+  /* ── Escala ── */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --radius:    10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --tap: 44px;                   /* alto mínimo táctil */
+  --sidebar-w: 248px;
+  --topbar-h: 54px;
+  --ease: .2s ease;
+}
+
+/* ==========================================
+   SECCIÓN: Estructura (menú lateral + contenido)
+========================================== */
+#app { flex-direction: row; }
+.app-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 100vh; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: var(--space-3);
+  height: var(--topbar-h); padding: 0 var(--space-4);
+  background: rgba(7, 17, 31, .92); border-bottom: 1px solid var(--border-soft);
+  backdrop-filter: blur(8px);
+}
+.topbar__menu {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--tap); height: var(--tap); margin-left: calc(var(--space-2) * -1);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); cursor: pointer; transition: border-color var(--ease), color var(--ease);
+}
+.topbar__menu:hover, .topbar__menu:focus-visible { border-color: var(--gold); color: var(--gold); }
+.topbar__title { font-size: 1rem; font-weight: 700; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .sync-status { margin-left: auto; }
+
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; z-index: 300;
+  display: flex; flex-direction: column;
+  width: min(86vw, var(--sidebar-w)); padding: var(--space-4) var(--space-3);
+  background: var(--surface); border-right: 1px solid var(--border);
+  transform: translateX(-102%); transition: transform .25s ease;
+  overflow-y: auto;
+}
+.sidebar.is-open { transform: translateX(0); box-shadow: 0 0 40px rgba(0, 0, 0, .6); }
+.sidebar-overlay {
+  position: fixed; inset: 0; z-index: 250; background: rgba(0, 0, 0, .55);
+  opacity: 0; pointer-events: none; transition: opacity .25s ease;
+}
+.sidebar-overlay.is-open { opacity: 1; pointer-events: auto; }
+
+.sidebar__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-5); }
+.sidebar__brand { font-size: 1.15rem; font-weight: 700; color: var(--gold); letter-spacing: -.01em; }
+.sidebar__brand span { color: var(--text-strong); }
+.sidebar__close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--tap); height: var(--tap); background: transparent;
+  border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer;
+}
+.sidebar__group { margin-bottom: var(--space-4); }
+.sidebar__label {
+  padding: 0 var(--space-3); margin-bottom: var(--space-2);
+  font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold);
+}
+.sidebar__item {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap);
+  padding: 0 var(--space-3); margin-bottom: 2px;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius);
+  color: var(--text); font-size: .92rem; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background var(--ease), color var(--ease), border-color var(--ease);
+}
+.sidebar__item svg { flex-shrink: 0; color: var(--muted); transition: color var(--ease); }
+.sidebar__item:hover { background: rgba(255, 255, 255, .05); }
+.sidebar__item:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.sidebar__item.active {
+  background: var(--gradient-gold); color: var(--bg); font-weight: 700;
+  box-shadow: 0 0 14px rgba(201, 168, 76, .35);
+}
+.sidebar__item.active svg { color: var(--bg); }
+.sidebar__foot {
+  display: flex; align-items: center; gap: var(--space-2);
+  margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--border-soft);
+}
+.sidebar__user { flex: 1; min-width: 0; font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar__logout {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap); padding: 0 var(--space-3);
+  background: transparent; border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--muted); font-size: .8rem; font-weight: 600; cursor: pointer; transition: color var(--ease), border-color var(--ease);
+}
+.sidebar__logout:hover, .sidebar__logout:focus-visible { color: var(--state-danger); border-color: var(--state-danger); }
+
+@media (min-width: 1024px) {
+  .sidebar { transform: none; width: var(--sidebar-w); box-shadow: none; }
+  .sidebar__close, .topbar__menu { display: none; }
+  .sidebar-overlay { display: none; }
+  .app-main { margin-left: var(--sidebar-w); }
+  .view { max-width: 1100px; }
+}
+
+/* ==========================================
+   SECCIÓN: Píldoras de estado
+========================================== */
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+  border-radius: var(--radius-full); font-size: .72rem; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+}
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill--ok     { color: var(--state-ok);     background: var(--state-ok-bg); }
+.pill--danger { color: var(--state-danger); background: var(--state-danger-bg); }
+.pill--info   { color: var(--state-info);   background: var(--state-info-bg); }
+.pill--warn   { color: var(--state-warn);   background: var(--state-warn-bg); }
+.pill--muted  { color: var(--muted);        background: rgba(136, 146, 164, .12); }
+
+/* ==========================================
+   SECCIÓN: Detalle del viaje
+========================================== */
+.detail-panel { display: flex; flex-direction: column; }
+.detail-footer {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.detail-footer button { min-height: var(--tap); }
+.detail-footer__edit {
+  background: var(--gradient-gold); color: var(--bg); border: none; border-radius: var(--radius);
+  font-weight: 700; font-size: .9rem; cursor: pointer; transition: box-shadow var(--ease), transform var(--ease);
+}
+.detail-footer__edit:hover { box-shadow: 0 0 16px rgba(201, 168, 76, .5); transform: translateY(-1px); }
+.detail-footer__ghost {
+  background: transparent; border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--muted); font-weight: 600; font-size: .85rem; cursor: pointer; transition: color var(--ease), border-color var(--ease);
+}
+.detail-footer__ghost:hover, .detail-footer__ghost:focus-visible { color: var(--text); border-color: var(--gold); }
+.detail-footer__ghost--danger:hover, .detail-footer__ghost--danger:focus-visible { color: var(--state-danger); border-color: var(--state-danger); }
+.detail-footer__ghost:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ==========================================
+   SECCIÓN: Pago al chofer (detalle y Pagos)
+========================================== */
+.pay-box { display: flex; flex-direction: column; gap: var(--space-3); }
+.pay-box__summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.pay-box__amount { font-size: 1.25rem; font-weight: 700; color: var(--text-strong); }
+.pay-box__amount--missing { font-size: .95rem; font-weight: 600; color: var(--state-warn); }
+.pay-box__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.pay-box__grid .pay-field--full { grid-column: 1 / -1; }
+.pay-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pay-field label, .pay-field__label { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pay-field input, .pay-field select, .pay-field textarea {
+  width: 100%; min-height: var(--tap); padding: 0 var(--space-3);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: inherit; font-size: 16px; outline: none; transition: border-color var(--ease), box-shadow var(--ease);
+}
+.pay-field textarea { min-height: 64px; padding: var(--space-2) var(--space-3); resize: vertical; }
+.pay-field input:focus, .pay-field select:focus, .pay-field textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 168, 76, .12); }
+.pay-field input[aria-invalid="true"] { border-color: var(--state-danger); }
+.pay-box__error { min-height: 1.2em; font-size: .8rem; color: var(--state-danger); }
+.pay-box__meta { font-size: .72rem; color: var(--muted); }
+.pay-box__actions { display: flex; gap: var(--space-2); }
+.pay-box__actions .btn-primary { flex: 1; min-height: var(--tap); }
+.pay-box--nodriver { font-size: .85rem; color: var(--muted); }

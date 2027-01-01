@@ -1,0 +1,248 @@
+/**
+ * Pagos — lógica sin pantalla (también se prueba con node:test).
+ *
+ * La plataforma solo REGISTRA pagos; nunca hace transferencias.
+ * - Pago al chofer: vive en la misma reserva (campo `pagoChofer`), así el detalle del
+ *   viaje y la pantalla Pagos leen y escriben el mismo registro.
+ * - Gastos de van: viven en la colección `vans`, un documento por van y fecha. El gasto
+ *   es de la van completa: se cuenta una sola vez aunque la van tenga varios viajes.
+ *
+ * Los montos se ingresan a mano. Vacío (null) NO es lo mismo que $0.
+ */
+
+export const PAY_STATUS = { pendiente: 'Pendiente', pagado: 'Pagado' };
+export const PAY_METHOD = { transferencia: 'Transferencia', efectivo: 'Efectivo', otro: 'Otro' };
+export const MISSING_PAY_LABEL = 'Falta ingresar pago';
+
+/** Rubros fijos de una van, en el orden en que se muestran. */
+export const VAN_COST_ITEMS = [
+  { key: 'chofer',  label: 'Chofer de la van' },
+  { key: 'bencina', label: 'Bencina' },
+  { key: 'tag',     label: 'TAG' },
+];
+
+export const formatCLP = (n) => `$${Math.round(Number(n) || 0).toLocaleString('es-CL')}`;
+
+/**
+ * Convierte lo que escribe el usuario en un monto entero en pesos.
+ * Acepta "20000", "20.000", "$20.000" y " 20 000 ". Vacío → null (sin monto).
+ * @returns {{ ok: true, value: number|null } | { ok: false, error: string }}
+ */
+export function parseCLP(input) {
+  const raw = String(input ?? '').trim();
+  if (!raw) return { ok: true, value: null };
+  if (raw.startsWith('-')) return { ok: false, error: 'El monto no puede ser negativo.' };
+  const clean = raw.replace(/^\$/, '').replace(/[.\s]/g, '');
+  if (!/^\d+$/.test(clean)) return { ok: false, error: 'Escribe solo números, sin decimales. Ej: 20.000' };
+  const value = Number(clean);
+  if (!Number.isSafeInteger(value)) return { ok: false, error: 'El monto es demasiado grande.' };
+  return { ok: true, value };
+}
+
+const isAmount = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/**
+ * Pago al chofer de un viaje, normalizado. Los viajes antiguos pueden no tener nada
+ * o tener los campos del módulo de finanzas anterior (montoChofer / pagadoChofer).
+ */
+export function driverPayOf(trip) {
+  const p = trip?.pagoChofer && typeof trip.pagoChofer === 'object' ? trip.pagoChofer : null;
+  const legacyAmount = isAmount(trip?.montoChofer) ? trip.montoChofer : null;
+  const monto = p && isAmount(p.monto) ? p.monto : (p ? null : legacyAmount);
+  const estado = p?.estado === 'pagado' || (!p && trip?.pagadoChofer === true) ? 'pagado' : 'pendiente';
+  return {
+    monto,
+    estado,
+    fechaPago:  p?.fechaPago  || '',
+    medio:      PAY_METHOD[p?.medio] ? p.medio : '',
+    nota:       p?.nota       || '',
+    driverId:   p?.driverId   || null,
+    driverName: p?.driverName || '',
+    creadoPor:  p?.creadoPor  || '',
+    creadoEn:   p?.creadoEn   || null,
+    editadoPor: p?.editadoPor || '',
+    editadoEn:  p?.editadoEn  || null,
+  };
+}
+
+/** ¿Tiene el viaje un pago al chofer registrado (monto o estado pagado)? */
+export const hasDriverPay = (trip) => {
+  const pay = driverPayOf(trip);
+  return pay.monto !== null || pay.estado === 'pagado';
+};
+
+/** Texto del monto: "Falta ingresar pago" si no hay, "$0" si es cero. */
+export const driverPayAmountLabel = (trip) => {
+  const { monto } = driverPayOf(trip);
+  return monto === null ? MISSING_PAY_LABEL : formatCLP(monto);
+};
+
+/**
+ * Arma el registro a guardar en `pagoChofer`, validando lo ingresado.
+ * @returns {{ ok: true, value: object } | { ok: false, error: string }}
+ */
+export function buildDriverPay(trip, form, actor, now = new Date()) {
+  const amount = parseCLP(form.monto);
+  if (!amount.ok) return amount;
+  if (!PAY_STATUS[form.estado]) return { ok: false, error: 'Elige el estado del pago.' };
+  if (form.medio && !PAY_METHOD[form.medio]) return { ok: false, error: 'Medio de pago no válido.' };
+  if (form.estado === 'pagado' && amount.value === null) {
+    return { ok: false, error: 'Para marcarlo como pagado, ingresa el monto.' };
+  }
+  if (form.fechaPago && !/^\d{4}-\d{2}-\d{2}$/.test(form.fechaPago)) {
+    return { ok: false, error: 'Fecha de pago no válida.' };
+  }
+  const prev = driverPayOf(trip);
+  const stamp = now.toISOString();
+  return {
+    ok: true,
+    value: {
+      monto:      amount.value,
+      estado:     form.estado,
+      fechaPago:  form.estado === 'pagado' ? (form.fechaPago || stamp.slice(0, 10)) : (form.fechaPago || ''),
+      medio:      form.medio || '',
+      nota:       String(form.nota || '').trim().slice(0, 500),
+      driverId:   trip.driverId || null,
+      driverName: trip.driverName || '',
+      creadoPor:  prev.creadoPor || actor,
+      creadoEn:   prev.creadoEn || stamp,
+      editadoPor: actor,
+      editadoEn:  stamp,
+    },
+  };
+}
+
+/**
+ * ¿Hay que advertir antes de cambiar el chofer o cancelar? Solo si ya hay un pago
+ * registrado. Nunca se borra ni se traspasa el pago: queda guardado con el chofer
+ * que lo recibió (pagoChofer.driverName).
+ */
+export function driverPayWarning(trip, action) {
+  if (!hasDriverPay(trip)) return '';
+  const pay = driverPayOf(trip);
+  const who = pay.driverName || trip.driverName || 'el chofer anterior';
+  const what = pay.estado === 'pagado' ? `ya está marcado como PAGADO a ${who}` : `tiene un pago registrado para ${who}`;
+  const amount = pay.monto === null ? '' : ` (${formatCLP(pay.monto)})`;
+  const tail = action === 'cancel'
+    ? 'El pago queda guardado tal como está; no se borra.'
+    : 'El pago queda guardado a nombre de quien lo recibió; no se traspasa al nuevo chofer.';
+  return `Este viaje ${what}${amount}. ${tail} ¿Seguir?`;
+}
+
+/* ══════════════════════════════════════════
+   Vans
+══════════════════════════════════════════ */
+
+const itemAmount = (item) => (item && isAmount(item.monto) ? item.monto : 0);
+
+/** Rubros de una van listos para mostrar o sumar, con las externalidades al final. */
+export function vanCostLines(van) {
+  const gastos = van?.gastos || {};
+  const fixed = VAN_COST_ITEMS.map(({ key, label }) => ({ key, label, ...emptyCost(), ...(gastos[key] || {}) }));
+  const extras = (Array.isArray(gastos.externalidades) ? gastos.externalidades : [])
+    .map((x, i) => ({ key: `ext-${i}`, label: x.descripcion || 'Externalidad', ...emptyCost(), ...x }));
+  return [...fixed, ...extras];
+}
+
+export function emptyCost() {
+  return { monto: null, quienPago: '', estado: 'pendiente', fechaPago: '' };
+}
+
+/** Total de la van = chofer + bencina + TAG + externalidades. Una sola vez por van. */
+export const vanTotal = (van) => vanCostLines(van).reduce((sum, line) => sum + itemAmount(line), 0);
+
+export const vanPaidTotal = (van) => vanCostLines(van)
+  .filter((line) => line.estado === 'pagado').reduce((sum, line) => sum + itemAmount(line), 0);
+
+/** Estado general de la van: sin gastos, pendiente, parcial o pagado. */
+export function vanPayState(van) {
+  const lines = vanCostLines(van).filter((l) => l.monto !== null && l.monto !== undefined);
+  if (!lines.length) return 'sin-gastos';
+  const paid = lines.filter((l) => l.estado === 'pagado').length;
+  if (paid === lines.length) return 'pagado';
+  return paid ? 'parcial' : 'pendiente';
+}
+
+export const VAN_PAY_LABEL = { 'sin-gastos': 'Sin gastos', pendiente: 'Pendiente', parcial: 'Pago parcial', pagado: 'Pagado' };
+
+/**
+ * Valida y normaliza los gastos de una van antes de guardarlos.
+ * @param {object} form { chofer:{monto,quienPago,estado,fechaPago}, bencina, tag, externalidades:[{descripcion,monto,nota,...}] }
+ */
+export function buildVanCosts(form) {
+  const out = {};
+  for (const { key, label } of VAN_COST_ITEMS) {
+    const line = normalizeCost(form?.[key], label);
+    if (!line.ok) return line;
+    out[key] = line.value;
+  }
+  out.externalidades = [];
+  for (const [i, x] of (form?.externalidades || []).entries()) {
+    const descripcion = String(x?.descripcion || '').trim();
+    if (!descripcion) return { ok: false, error: `La externalidad ${i + 1} necesita una descripción.` };
+    const line = normalizeCost(x, descripcion);
+    if (!line.ok) return line;
+    out.externalidades.push({ descripcion: descripcion.slice(0, 120), nota: String(x.nota || '').trim().slice(0, 300), ...line.value });
+  }
+  return { ok: true, value: out };
+}
+
+function normalizeCost(line, label) {
+  const amount = parseCLP(line?.monto);
+  if (!amount.ok) return { ok: false, error: `${label}: ${amount.error}` };
+  const estado = line?.estado === 'pagado' ? 'pagado' : 'pendiente';
+  if (estado === 'pagado' && amount.value === null) return { ok: false, error: `${label}: ingresa el monto para marcarlo pagado.` };
+  return {
+    ok: true,
+    value: {
+      monto: amount.value,
+      quienPago: String(line?.quienPago || '').trim().slice(0, 80),
+      estado,
+      fechaPago: estado === 'pagado' ? (line?.fechaPago || new Date().toISOString().slice(0, 10)) : (line?.fechaPago || ''),
+    },
+  };
+}
+
+/* ══════════════════════════════════════════
+   Resumen para la pantalla Pagos
+══════════════════════════════════════════ */
+
+/**
+ * Resume pagos a choferes y gastos de vans de un período.
+ * Solo cuentan los viajes con chofer asignado y que no estén cancelados, salvo que ya
+ * tengan un pago registrado (ese pago existió y no se esconde).
+ */
+export function summarizePayments(trips, vans) {
+  const payable = trips.filter((t) => (t.driverId && t.status !== 'cancelled') || hasDriverPay(t));
+  let driversTotal = 0, driversPaid = 0, missing = 0;
+  for (const t of payable) {
+    const pay = driverPayOf(t);
+    if (pay.monto === null) { missing += 1; continue; }
+    driversTotal += pay.monto;
+    if (pay.estado === 'pagado') driversPaid += pay.monto;
+  }
+  const vansTotal = vans.reduce((s, v) => s + vanTotal(v), 0);
+  const vansPaid  = vans.reduce((s, v) => s + vanPaidTotal(v), 0);
+  const total = driversTotal + vansTotal;
+  const paid  = driversPaid + vansPaid;
+  return { driversTotal, vansTotal, total, paid, pending: total - paid, missing, trips: payable };
+}
+
+/** Agrupa los viajes por chofer (el que recibió o recibirá el pago). */
+export function groupByDriver(trips) {
+  const groups = new Map();
+  for (const t of trips) {
+    const pay = driverPayOf(t);
+    const id = pay.driverId || t.driverId || 'sin-chofer';
+    const name = pay.driverName || t.driverName || 'Sin chofer';
+    if (!groups.has(id)) groups.set(id, { driverId: id, driverName: name, trips: [], total: 0, pending: 0, missing: 0 });
+    const g = groups.get(id);
+    g.trips.push(t);
+    if (pay.monto === null) g.missing += 1;
+    else {
+      g.total += pay.monto;
+      if (pay.estado !== 'pagado') g.pending += pay.monto;
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.driverName.localeCompare(b.driverName, 'es'));
+}

@@ -651,6 +651,7 @@
     .sync-status[data-state="offline"] .sync-status__dot { background: var(--cancelled); box-shadow: 0 0 0 3px rgba(252,129,129,.18); }
     @media (max-width: 600px) { .sync-status__label { display: none; } }
   </style>
+  <link rel="stylesheet" href="/admin/admin-shell.css">
 </head>
 <body>
 
@@ -678,26 +679,50 @@
 
 <!-- ── App ── -->
 <div id="app" hidden>
-  <header class="header">
-    <div class="header__brand">
-      <span class="header__logo">TeLlevo</span>
+  <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+    <div class="sidebar__head">
+      <span class="sidebar__brand">✦ Te<span>Llevo</span></span>
+      <button class="sidebar__close" id="sidebar-close" aria-label="Cerrar menú">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
-    <div class="header__sep" aria-hidden="true"></div>
-    <nav class="header__nav">
-      <button class="header__nav-btn active" data-view="reservations">Reservas</button>
-      <button class="header__nav-btn" data-view="manual">Nuevo viaje</button>
-      <button class="header__nav-btn" data-view="service-list">Lista del día</button>
-      <button class="header__nav-btn" data-view="drivers">Choferes</button>
-      <button class="header__nav-btn" data-view="codes">Códigos</button>
-      <button class="header__nav-btn" data-view="stats">Estadísticas</button>
+    <nav aria-label="Secciones">
+      <div class="sidebar__group">
+        <p class="sidebar__label">Operación</p>
+        <button class="sidebar__item" data-view="drivers" data-title="Choferes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M17 11l2 2 4-4"/></svg>Choferes</button>
+        <button class="sidebar__item" data-view="service-list" data-title="Lista del día"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Lista del día</button>
+      </div>
+      <div class="sidebar__group">
+        <p class="sidebar__label">Comercial</p>
+        <button class="sidebar__item active" data-view="reservations" data-title="Reservas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Reservas</button>
+        <button class="sidebar__item" data-view="codes" data-title="Códigos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/></svg>Códigos</button>
+      </div>
+      <div class="sidebar__group">
+        <p class="sidebar__label">Más</p>
+        <button class="sidebar__item" data-view="manual" data-title="Nuevo viaje"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Nuevo viaje</button>
+        <button class="sidebar__item" data-view="stats" data-title="Estadísticas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="9"/></svg>Estadísticas</button>
+      </div>
     </nav>
+    <div class="sidebar__foot">
+      <span class="sidebar__user" id="sidebar-user"></span>
+      <button class="sidebar__logout" id="logout-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Cerrar sesión
+      </button>
+    </div>
+  </aside>
+  <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+  <div class="app-main">
+  <header class="topbar">
+    <button class="topbar__menu" id="sidebar-open" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    </button>
+    <h1 class="topbar__title" id="topbar-title">Reservas</h1>
     <span class="sync-status" id="sync-status" data-state="live" role="status">
       <span class="sync-status__dot" aria-hidden="true"></span>
       <span class="sync-status__label" id="sync-status-label">En vivo</span>
     </span>
-    <button class="header__logout" id="logout-btn" title="Cerrar sesión">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-    </button>
   </header>
 
   <!-- Reservas -->
@@ -1026,6 +1051,7 @@
       <p class="stats-note" id="stats-last-updated"></p>
     </div>
   </main>
+  </div>
 </div>
 
 <!-- ── Detail panel ── -->
@@ -1036,9 +1062,13 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 5 5 12 12 19"/></svg>
       Volver
     </button>
-    <button id="detail-edit-btn" class="btn-edit">✏ Editar</button>
   </div>
   <div id="detail-body" class="detail-body"></div>
+  <div class="detail-footer">
+    <button type="button" id="detail-edit-btn" class="detail-footer__edit">Editar</button>
+    <button type="button" id="detail-cancel-btn" class="detail-footer__ghost">Cancelar viaje</button>
+    <button type="button" id="detail-delete-btn" class="detail-footer__ghost detail-footer__ghost--danger">Eliminar</button>
+  </div>
 </aside>
 
 <script type="module">
@@ -1053,6 +1083,9 @@ import {
   codeKey, codeSlug, isWeddingCode, summarizeCodes, inferEventDate, noviosProgress, serviceState, SERVICE_STATE,
   COUPLES_CODE, isCouplesTrip, couplesTripsFor, weddingChoicesFor, isActiveCode, setCodeCatalog,
 } from '/admin/discount-code.js';
+import {
+  PAY_STATUS, PAY_METHOD, MISSING_PAY_LABEL, formatCLP, driverPayOf, hasDriverPay, buildDriverPay, driverPayWarning,
+} from '/admin/payments.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
 
@@ -1144,6 +1177,7 @@ el('login-form').addEventListener('submit', async (e) => {
     window._fbToken = data.idToken;
     window._fbRefreshToken = data.refreshToken;
     window._fbEmail = data.email || el('login-email').value.trim();
+    el('sidebar-user').textContent = window._fbEmail;
     el('login-screen').hidden = true;
     el('app').hidden = false;
     startListeners(data.idToken);
@@ -1162,19 +1196,33 @@ el('logout-btn').addEventListener('click', () => {
   el('app').hidden = true;
 });
 
-// ── Nav ────────────────────────────────────────────────────────────────────
-document.querySelectorAll('.header__nav-btn').forEach(btn => {
+// ── Nav (menú lateral) ─────────────────────────────────────────────────────
+const NAV_SELECTOR = '.sidebar__item[data-view]';
+const desktopNav = window.matchMedia('(min-width: 1024px)');
+
+function setSidebar(open) {
+  el('sidebar').classList.toggle('is-open', open);
+  el('sidebar-overlay').classList.toggle('is-open', open);
+  el('sidebar-open').setAttribute('aria-expanded', String(open));
+  if (open) el('sidebar').querySelector('.sidebar__item.active, .sidebar__item')?.focus();
+}
+el('sidebar-open').addEventListener('click', () => setSidebar(true));
+el('sidebar-close').addEventListener('click', () => { setSidebar(false); el('sidebar-open').focus(); });
+el('sidebar-overlay').addEventListener('click', () => setSidebar(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && el('sidebar').classList.contains('is-open')) { setSidebar(false); el('sidebar-open').focus(); }
+});
+
+document.querySelectorAll(NAV_SELECTOR).forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.header__nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll(NAV_SELECTOR).forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
     btn.classList.add('active');
+    btn.setAttribute('aria-current', 'page');
+    el('topbar-title').textContent = btn.dataset.title;
+    if (!desktopNav.matches) setSidebar(false);
     const view = btn.dataset.view;
-    el('view-reservations').hidden = view !== 'reservations';
-    el('view-manual').hidden       = view !== 'manual';
-    el('view-service-list').hidden = view !== 'service-list';
-    el('view-drivers').hidden      = view !== 'drivers';
-    el('view-codes').hidden        = view !== 'codes';
+    document.querySelectorAll('#app main.view').forEach(m => { m.hidden = m.id !== `view-${view}`; });
     if (view === 'codes') loadCodeCatalog();
-    el('view-stats').hidden        = view !== 'stats';
     if (view === 'stats') loadStats();
     if (view === 'manual') renderManualDriverOptions();
     if (view === 'service-list') openServiceList();
@@ -1290,7 +1338,8 @@ async function _fsAdd(coll, data, token) {
   return ((await r.json()).name || '').split('/').pop();
 }
 async function _fsDel(coll, docId, token) {
-  await fetch(`${_fsBase()}/${coll}/${docId}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+  const res = await fetch(`${_fsBase()}/${coll}/${docId}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Error ${res.status}`);
 }
 
 async function dbUpdate(coll, docId, fields) {
@@ -2405,6 +2454,100 @@ function coupleLinkSection(r) {
     </div>`;
 }
 
+const sourceLabel = (r) => (r.fuente === 'manual' ? 'Ingreso manual (admin)' : 'Web');
+
+const PAY_PILL = { pagado: 'ok', pendiente: 'warn' };
+const payPill = (trip) => {
+  const pay = driverPayOf(trip);
+  if (pay.monto === null && pay.estado !== 'pagado') return `<span class="pill pill--warn">${MISSING_PAY_LABEL}</span>`;
+  return `<span class="pill pill--${PAY_PILL[pay.estado]}">${PAY_STATUS[pay.estado]}</span>`;
+};
+const fmtStamp = (iso) => (iso ? fmtDateTime(new Date(iso)) : '');
+
+/** Sección "Pago al chofer" del detalle. El monto se ingresa a mano; vacío ≠ $0. */
+function driverPaySection(r) {
+  if (!r.driverId && !hasDriverPay(r)) {
+    return `
+    <div class="detail-section">
+      <div class="detail-section__title">Pago al chofer</div>
+      <p class="pay-box--nodriver">Asigna un chofer para registrar su pago.</p>
+    </div>`;
+  }
+  const pay = driverPayOf(r);
+  const who = pay.driverName && pay.driverName !== r.driverName
+    ? `<p class="pay-box__meta">Registrado para <strong>${escHtml(pay.driverName)}</strong>${r.driverName ? ` (chofer actual: ${escHtml(r.driverName)})` : ''}.</p>` : '';
+  const meta = [
+    pay.creadoPor ? `Registrado por ${escHtml(pay.creadoPor)} · ${escHtml(fmtStamp(pay.creadoEn))}` : '',
+    pay.editadoPor && pay.editadoEn !== pay.creadoEn ? `Editado por ${escHtml(pay.editadoPor)} · ${escHtml(fmtStamp(pay.editadoEn))}` : '',
+  ].filter(Boolean).join('<br>');
+  const option = (map, value) => Object.entries(map)
+    .map(([k, label]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${label}</option>`).join('');
+  return `
+    <div class="detail-section">
+      <div class="detail-section__title">Pago al chofer</div>
+      <form class="pay-box" id="driver-pay-form" novalidate>
+        <div class="pay-box__summary">
+          <span class="pay-box__amount${pay.monto === null ? ' pay-box__amount--missing' : ''}">${pay.monto === null ? MISSING_PAY_LABEL : formatCLP(pay.monto)}</span>
+          ${payPill(r)}
+        </div>
+        ${who}
+        <div class="pay-box__grid">
+          <div class="pay-field">
+            <label for="pay-amount">Monto (CLP)</label>
+            <input id="pay-amount" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej: 20.000"
+              value="${pay.monto === null ? '' : escHtml(pay.monto.toLocaleString('es-CL'))}" aria-describedby="pay-error">
+          </div>
+          <div class="pay-field">
+            <label for="pay-status">Estado</label>
+            <select id="pay-status">${option(PAY_STATUS, pay.estado)}</select>
+          </div>
+          <div class="pay-field">
+            <label for="pay-date">Fecha de pago</label>
+            <input id="pay-date" type="date" value="${escHtml(pay.fechaPago)}">
+          </div>
+          <div class="pay-field">
+            <label for="pay-method">Medio de pago</label>
+            <select id="pay-method"><option value="">—</option>${option(PAY_METHOD, pay.medio)}</select>
+          </div>
+          <div class="pay-field pay-field--full">
+            <label for="pay-note">Nota (opcional)</label>
+            <textarea id="pay-note" maxlength="500">${escHtml(pay.nota)}</textarea>
+          </div>
+        </div>
+        <p class="pay-box__error" id="pay-error" role="alert"></p>
+        <div class="pay-box__actions"><button type="submit" class="btn-primary" id="pay-save">Guardar pago</button></div>
+        ${meta ? `<p class="pay-box__meta">${meta}</p>` : ''}
+      </form>
+    </div>`;
+}
+
+/** Guarda el pago al chofer desde un formulario (detalle del viaje). */
+async function saveDriverPay(r) {
+  const errEl = el('pay-error');
+  const form = {
+    monto: el('pay-amount').value, estado: el('pay-status').value, fechaPago: el('pay-date').value,
+    medio: el('pay-method').value, nota: el('pay-note').value,
+  };
+  const built = buildDriverPay(r, form, window._fbEmail || '');
+  el('pay-amount').setAttribute('aria-invalid', String(!built.ok && /monto|número|negativo/i.test(built.error)));
+  if (!built.ok) { errEl.textContent = built.error; return; }
+  const prev = driverPayOf(r);
+  if (prev.driverId && r.driverId && prev.driverId !== r.driverId && hasDriverPay(r)
+      && !confirm(`Este pago estaba registrado para ${prev.driverName || 'otro chofer'}. Si guardas, quedará a nombre de ${r.driverName}. ¿Seguir?`)) return;
+  errEl.textContent = '';
+  el('pay-save').disabled = true;
+  try {
+    await dbUpdate('reservations', r.id, { pagoChofer: built.value });
+    toast('Pago al chofer guardado', 'success');
+  } catch {
+    el('pay-save').disabled = false;
+  }
+}
+
+/** Confirma el cambio de chofer si el viaje ya tiene un pago registrado. */
+const confirmDriverChange = (r, newDriverId) =>
+  !newDriverId || newDriverId === r.driverId || !hasDriverPay(r) || confirm(driverPayWarning(r, 'driver'));
+
 function renderDetail(r) {
   if (!r) return;
   const body = el('detail-body');
@@ -2444,7 +2587,6 @@ function renderDetail(r) {
       <div class="detail-actions">
         <div class="row">
           <button class="btn-primary" id="action-confirm">✓ Confirmar reserva</button>
-          <button class="btn-danger" id="action-cancel">Cancelar</button>
         </div>
         <button class="btn-wsp" id="action-wsp">${wspSvg} Notificar chofer por WhatsApp</button>
         ${wspClientBtn}
@@ -2460,9 +2602,6 @@ function renderDetail(r) {
         <button class="btn-secondary" id="action-assign" style="margin-top:8px;width:100%">Actualizar chofer</button>
       </div>
       <div class="detail-actions">
-        <div class="row">
-          <button class="btn-danger" id="action-cancel">Cancelar viaje</button>
-        </div>
         ${r.abonoRecibido || r.saldoRecibido ? '' : '<button class="btn-secondary btn-undo" id="action-back-pending">↩ Volver a Pendientes</button>'}
         <button class="btn-wsp" id="action-wsp">${wspSvg} Notificar chofer por WhatsApp</button>
         ${wspClientBtn}
@@ -2480,7 +2619,6 @@ function renderDetail(r) {
       <div class="detail-actions">
         <div class="row">
           <button class="btn-primary" id="action-done">✓ Viaje realizado</button>
-          <button class="btn-danger" id="action-cancel">Cancelar</button>
         </div>
         <button class="btn-wsp" id="action-wsp">${wspSvg} Notificar chofer por WhatsApp</button>
         ${wspClientBtn}
@@ -2496,9 +2634,6 @@ function renderDetail(r) {
         <button class="btn-secondary" id="action-assign" style="margin-top:8px;width:100%">Actualizar chofer</button>
       </div>
       <div class="detail-actions">
-        <div class="row">
-          <button class="btn-danger" id="action-cancel">Cancelar viaje</button>
-        </div>
         <button class="btn-secondary btn-undo" id="action-undo-done">↩ Deshacer viaje realizado</button>
         ${wspClientBtn}
       </div>`;
@@ -2532,20 +2667,23 @@ function renderDetail(r) {
     </div>
 
     <div class="detail-section">
-      <div class="detail-section__title">Vehículo</div>
-      ${detailRow('Marca y modelo', r.marcaModelo)}
-      ${detailRow('Patente', plateLabel(r.patente))}
-      ${detailRow('Transmisión', transmissionLabel(r.transmision))}
-      ${detailRow('Seguro', r.seguro)}
-    </div>
-
-    <div class="detail-section">
       <div class="detail-section__title">Cliente</div>
       ${detailRow('Nombre', r.nombre)}
       ${detailRow('Teléfono', r.telefono)}
-      ${r.telefono2 ? detailRow('Teléfono 2', r.telefono2) : ''}
+      <div class="detail-row"><span class="detail-row__label">Teléfono secundario</span><span class="detail-row__value">${escHtml(String(r.telefono2 ?? '').trim() || '—')}</span></div>
       ${detailRow('Email', r.email)}
+      <div class="detail-row"><span class="detail-row__label">Fuente</span><span class="detail-row__value">${sourceLabel(r)}</span></div>
     </div>
+
+    <div class="detail-section">
+      <div class="detail-section__title">Vehículo</div>
+      ${detailRow('Auto', r.marcaModelo)}
+      ${detailRow('Transmisión', transmissionLabel(r.transmision))}
+      ${detailRow('Patente', plateLabel(r.patente))}
+      ${detailRow('Seguro', r.seguro)}
+    </div>
+
+    ${driverPaySection(r)}
 
     ${isCouplesTrip(r) ? coupleLinkSection(r) : ''}
 
@@ -2589,6 +2727,8 @@ function renderDetail(r) {
     ${actionsHtml}`;
 
   // ── Wire up buttons ────────────────────────────────────────────────────────
+  el('driver-pay-form')?.addEventListener('submit', (e) => { e.preventDefault(); saveDriverPay(r); });
+  el('detail-cancel-btn').disabled = r.status === 'cancelled';
   el('couple-link-select')?.addEventListener('change', async (e) => {
     const select = e.target;
     const value = select.value;
@@ -2624,6 +2764,7 @@ function renderDetail(r) {
   el('action-confirm')?.addEventListener('click', async () => {
     const dId = el('detail-driver-select')?.value || '';
     const driver = dId ? drivers[dId] : null;
+    if (!confirmDriverChange(r, dId)) return;
     const patch = { status: 'confirmed', confirmadaManual: true };
     if (dId) {
       patch.driverId   = driver?.id     || null;
@@ -2674,6 +2815,7 @@ function renderDetail(r) {
     const existing = document.getElementById('driver-confirm-box');
     if (existing) existing.remove();
     const dId = el('detail-driver-select').value;
+    if (!confirmDriverChange(r, dId)) { el('detail-driver-select').value = r.driverId || ''; return; }
     if (!dId) { const btn = el('action-assign'); if (btn) btn.disabled = false; return; }
     const driver = drivers[dId];
     if (!driver) { toast('Chofer no encontrado', 'error'); return; }
@@ -2689,10 +2831,6 @@ function renderDetail(r) {
     showDriverConfirm(driver);
   });
 
-  el('action-cancel')?.addEventListener('click', () => {
-    if (!confirm('¿Cancelar esta reserva?')) return;
-    applyReservationPatch(r, cancelPatch(r));
-  });
 
   el('action-wsp')?.addEventListener('click', () => {
     const dId = el('detail-driver-select')?.value || '';
@@ -2715,6 +2853,37 @@ function renderDetail(r) {
 // ── Edit form ──────────────────────────────────────────────────────────────
 el('detail-edit-btn').addEventListener('click', () => {
   if (selectedId && reservations[selectedId]) renderEditForm(reservations[selectedId]);
+});
+
+el('detail-cancel-btn').addEventListener('click', () => {
+  const r = reservations[selectedId];
+  if (!r || r.status === 'cancelled') return;
+  const warning = driverPayWarning(r, 'cancel');
+  if (!confirm(warning ? `${warning}\n\n¿Cancelar esta reserva?` : '¿Cancelar esta reserva?')) return;
+  applyReservationPatch(r, cancelPatch(r));
+});
+
+// Eliminar borra la reserva para siempre (no pasa por Canceladas): pide confirmación escrita.
+el('detail-delete-btn').addEventListener('click', async () => {
+  const r = reservations[selectedId];
+  if (!r) return;
+  const payNote = hasDriverPay(r) ? ` También se borrará el pago al chofer registrado (${driverPayOf(r).monto === null ? 'sin monto' : formatCLP(driverPayOf(r).monto)}).` : '';
+  const answer = prompt(`Vas a ELIMINAR para siempre la reserva de ${r.nombre || 'este cliente'} (${fmtDate(r.fecha, r.hora)}). No se puede deshacer.${payNote}\n\nSi solo no se hará, usa "Cancelar viaje".\n\nEscribe ELIMINAR para confirmar:`);
+  if (answer?.trim().toUpperCase() !== 'ELIMINAR') return;
+  const btn = el('detail-delete-btn');
+  btn.disabled = true;
+  try {
+    await _ensureFreshToken();
+    await _fsDel('reservations', r.id, window._fbToken);
+    delete reservations[r.id];
+    closeDetail();
+    renderReservations(); updateBadges();
+    toast('Reserva eliminada', 'success');
+  } catch (e) {
+    toast('⚠ No se pudo eliminar: ' + (e.message || 'intenta de nuevo'), 'error');
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 // Valores tal como se muestran en el formulario. Comparar contra ellos permite guardar
@@ -3181,7 +3350,7 @@ function validateManualTrip(trip) {
 
 function showManualTrip(status) {
   if (currentDateFilter) el('date-filter-clear').click();
-  document.querySelector('.header__nav-btn[data-view="reservations"]').click();
+  document.querySelector('.sidebar__item[data-view="reservations"]').click();
   document.querySelector(`.status-tab[data-status="${status}"]`).click();
 }
 
