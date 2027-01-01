@@ -2603,6 +2603,20 @@ const fmtStamp = (iso) => (iso ? fmtDateTime(new Date(iso)) : '');
 /** "02-01" para la fecha de pago; vacío muestra "Elegir". */
 const shortPayDate = (iso) => (iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) : 'Elegir');
 
+/** Fecha compacta: ícono de calendario + fecha corta; el selector nativo va invisible encima. */
+const compactDate = (id, value, attrs = '') => `
+  <span class="pay-date">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <span class="pay-date__text">${escHtml(shortPayDate(value))}</span>
+    <input id="${id}" class="pay-date__input" type="date" value="${escHtml(value)}" ${attrs}>
+  </span>`;
+
+// Cualquier fecha compacta actualiza su texto corto al elegir un día.
+document.addEventListener('change', (e) => {
+  const input = e.target.closest?.('.pay-date__input');
+  if (input) input.parentElement.querySelector('.pay-date__text').textContent = shortPayDate(input.value);
+});
+
 function driverPaySection(r) {
   if (!r.driverId && !hasDriverPay(r)) {
     return `
@@ -3651,8 +3665,7 @@ const costRowHtml = (key, label, line, { extra = false } = {}) => `
           <option value="pendiente" ${line.estado !== 'pagado' ? 'selected' : ''}>Pendiente</option>
           <option value="pagado" ${line.estado === 'pagado' ? 'selected' : ''}>Pagado</option>
         </select></div>
-      <div class="pay-field"><label for="vc-${key}-fecha">Fecha de pago</label>
-        <input id="vc-${key}-fecha" data-f="fechaPago" type="date" value="${escHtml(line.fechaPago || '')}"></div>
+      <div class="pay-field"><label for="vc-${key}-fecha">Fecha de pago</label>${compactDate(`vc-${key}-fecha`, line.fechaPago || '', 'data-f="fechaPago"')}</div>
       ${extra ? `<div class="pay-field van-cost__note"><label for="vc-${key}-nota">Nota (opcional)</label>
         <input id="vc-${key}-nota" data-f="nota" type="text" maxlength="300" value="${escHtml(line.nota || '')}"></div>` : ''}
     </div>
