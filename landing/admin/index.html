@@ -1193,7 +1193,7 @@ import {
 import {
   PAY_STATUS, PAY_METHOD, MISSING_PAY_LABEL, formatCLP, driverPayOf, hasDriverPay, buildDriverPay, driverPayWarning,
   VAN_COST_ITEMS, emptyCost, vanCostLines, vanTotal, vanPaidTotal, vanPayState, VAN_PAY_LABEL, buildVanCosts,
-  summarizePayments, groupByDriver, buildCashFlow, clientPaidOf, tripTotal,
+  summarizePayments, groupByDriver, vanReimbursements, buildCashFlow, clientPaidOf, tripTotal,
 } from '/admin/payments.js';
 import { PERIOD_MODES, periodRange, shiftPeriod, inRange } from '/admin/period.js';
 import { nextVanName, buildVanBasics, groupByDriverDay, assignDriverToVan } from '/admin/operations.js';
@@ -3645,8 +3645,7 @@ const costRowHtml = (key, label, line, { extra = false } = {}) => `
       <div class="pay-field"><label for="vc-${key}-monto">Monto</label>
         <input id="vc-${key}-monto" data-f="monto" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej: 15.000"
           value="${line.monto === null || line.monto === undefined ? '' : escHtml(Number(line.monto).toLocaleString('es-CL'))}"></div>
-      <div class="pay-field"><label for="vc-${key}-quien">Quién pagó</label>
-        <input id="vc-${key}-quien" data-f="quienPago" type="text" maxlength="80" value="${escHtml(line.quienPago || '')}"></div>
+      ${payerField(key, line)}
       <div class="pay-field"><label for="vc-${key}-estado">Estado</label>
         <select id="vc-${key}-estado" data-f="estado">
           <option value="pendiente" ${line.estado !== 'pagado' ? 'selected' : ''}>Pendiente</option>
@@ -3659,6 +3658,27 @@ const costRowHtml = (key, label, line, { extra = false } = {}) => `
     </div>
   </div>`;
 
+/**
+ * "Quién pagó": lista de choferes, vacío por defecto. "Otro…" deja escribir un nombre.
+ * Si lo pagó un chofer de su bolsillo, se le suma a lo que se le debe en Pagos.
+ */
+function payerField(key, line) {
+  const active = Object.values(drivers).filter(d => d.activo !== false)
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const name = String(line.quienPago || '').trim();
+  const byName = active.find(d => d.nombre?.trim().toLowerCase() === name.toLowerCase());
+  const selected = line.quienPagoId && drivers[line.quienPagoId] ? line.quienPagoId : byName?.id || (name ? '__otro' : '');
+  return `
+      <div class="pay-field"><label for="vc-${key}-quien">Quién pagó</label>
+        <select id="vc-${key}-quien" data-f="quienPagoId" data-payer>
+          <option value="">—</option>
+          ${active.map(d => `<option value="${escHtml(d.id)}" ${selected === d.id ? 'selected' : ''}>${escHtml(d.nombre)}</option>`).join('')}
+          <option value="__otro" ${selected === '__otro' ? 'selected' : ''}>Otro…</option>
+        </select>
+        <input class="van-cost__other" data-f="quienPagoOtro" type="text" maxlength="80" placeholder="Nombre" aria-label="Nombre de quien pagó"
+          value="${selected === '__otro' ? escHtml(name) : ''}" ${selected === '__otro' ? '' : 'hidden'}></div>`;
+}
+
 let extraSeq = 0;
 function addExtraRow(line = { ...emptyCost(), descripcion: '', nota: '' }) {
   extraSeq += 1;
@@ -3666,7 +3686,10 @@ function addExtraRow(line = { ...emptyCost(), descripcion: '', nota: '' }) {
 }
 
 function readCostRow(row) {
-  return Object.fromEntries([...row.querySelectorAll('[data-f]')].map(i => [i.dataset.f, i.value]));
+  const raw = Object.fromEntries([...row.querySelectorAll('[data-f]')].map(i => [i.dataset.f, i.value]));
+  const { quienPagoId: id, quienPagoOtro: other, ...rest } = raw;
+  if (id === '__otro') return { ...rest, quienPago: other || '', quienPagoId: null };
+  return { ...rest, quienPago: id ? drivers[id]?.nombre || '' : '', quienPagoId: id || null };
 }
 
 function readVanCostsForm() {
@@ -3729,6 +3752,13 @@ el('van-extras').addEventListener('click', (e) => {
   updateVanTotal();
 });
 el('van-form').addEventListener('input', updateVanTotal);
+el('van-form').addEventListener('change', (e) => {
+  const payer = e.target.closest('[data-payer]');
+  if (!payer) return;
+  const other = payer.parentElement.querySelector('.van-cost__other');
+  other.hidden = payer.value !== '__otro';
+  if (!other.hidden) other.focus();
+});
 el('van-close').addEventListener('click', () => el('van-dialog').close());
 
 el('van-form').addEventListener('submit', async (e) => {
@@ -3955,7 +3985,7 @@ function filteredPayments() {
 
 function renderPayments() {
   if (!paymentsBar) return;
-  const { range, trips, vans: vanList } = filteredPayments();
+  const { range, trips, vans: vanList, periodVans } = filteredPayments();
   // El resumen muestra siempre todo el período; el filtro solo cambia la lista.
   const s = summarizePayments(tripsInRange(range), Object.values(vans).filter(v => inRange(v.fecha, range)));
   const progress = s.total ? Math.round((s.paid / s.total) * 100) : 0;
@@ -3976,12 +4006,20 @@ function renderPayments() {
   el('pay-drivers').hidden = paymentsTab !== 'drivers';
   el('pay-vans').hidden = paymentsTab !== 'vans';
   el('pay-hint').hidden = paymentsTab !== 'drivers';
-  if (paymentsTab === 'drivers') renderPayDrivers(trips); else renderPayVans(vanList);
+  if (paymentsTab === 'drivers') renderPayDrivers(trips, payReimbursements(periodVans)); else renderPayVans(vanList);
   updateBulkBar();
 }
 
-function renderPayDrivers(trips) {
-  const groups = groupByDriver(trips);
+/** Gastos de van pagados por alguien, con el filtro de estado aplicado. */
+function payReimbursements(vanList) {
+  const all = vanReimbursements(vanList);
+  if (payStatusFilter === 'falta') return [];
+  if (payStatusFilter) return all.filter(r => (r.estado === 'pagado') === (payStatusFilter === 'pagado'));
+  return all;
+}
+
+function renderPayDrivers(trips, reimbursements = []) {
+  const groups = groupByDriver(trips, reimbursements);
   el('pay-drivers').innerHTML = groups.length ? groups.map(g => {
     const selectable = g.trips.filter(t => { const p = driverPayOf(t); return p.monto !== null && p.estado !== 'pagado'; });
     return `
@@ -3994,7 +4032,7 @@ function renderPayDrivers(trips) {
         </label>
         <div class="pay-group__who">
           <h3 class="pay-group__name">${escHtml(g.driverName)}</h3>
-          <span class="pay-group__meta">${g.trips.length} viaje${g.trips.length === 1 ? '' : 's'} · total ${fmt(g.total)}${g.missing ? ` · <span class="pay-group__missing">${g.missing} sin monto</span>` : ''}</span>
+          <span class="pay-group__meta">${[g.trips.length && `${g.trips.length} viaje${g.trips.length === 1 ? '' : 's'}`, g.reimbursements.length && `${g.reimbursements.length} gasto${g.reimbursements.length === 1 ? '' : 's'} de van`].filter(Boolean).join(' + ')} · total ${fmt(g.total)}${g.missing ? ` · <span class="pay-group__missing">${g.missing} sin monto</span>` : ''}</span>
         </div>
         <div class="pay-group__due${g.pending ? '' : g.missing ? ' pay-group__due--missing' : ' pay-group__due--clear'}">
           <span>${g.pending ? 'Por pagar' : g.missing ? 'Falta monto' : 'Al día'}</span>
@@ -4019,6 +4057,16 @@ function renderPayDrivers(trips) {
             ${p.monto === null ? '' : payPill(t)}
           </li>`;
         }).join('')}
+        ${g.reimbursements.map(x => `
+          <li class="pay-row pay-row--refund">
+            <span class="pay-row__check" aria-hidden="true">↺</span>
+            <button type="button" class="pay-row__open" data-open-van="${escHtml(x.vanId)}">
+              <span class="pay-row__when">${escHtml(x.fecha.split('-').reverse().join('-'))} · devolver gasto</span>
+              <span class="pay-row__client">${escHtml(x.vanName)} · ${escHtml(x.label)}</span>
+            </button>
+            <span class="pay-row__amount">${fmt(x.monto)}</span>
+            <span class="pill pill--${x.estado === 'pagado' ? 'ok' : 'warn'}">${x.estado === 'pagado' ? 'Devuelto' : 'Por devolver'}</span>
+          </li>`).join('')}
       </ul>
     </section>`;
   }).join('') : '<p class="ops-block__empty">Sin viajes con chofer en este período.</p>';
@@ -4082,6 +4130,8 @@ el('pay-drivers').addEventListener('change', (e) => {
 });
 
 el('pay-drivers').addEventListener('click', (e) => {
+  const van = e.target.closest('[data-open-van]');
+  if (van) { openVanDialog(van.dataset.openVan); return; }
   const open = e.target.closest('[data-open-pay]');
   if (!open) return;
   openDetail(open.dataset.openPay);

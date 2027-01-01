@@ -685,3 +685,9 @@ body { background: radial-gradient(1200px 600px at 100% -10%, rgba(27, 58, 107, 
 }
 .van-card__chip small { font-size: .72rem; font-weight: 500; color: var(--muted); }
 .van-card__note { font-size: .78rem; color: var(--state-warn); }
+
+/* Quién pagó un gasto de van y devoluciones en Pagos */
+.van-cost__other { margin-top: 6px; }
+.pay-row--refund .pay-row__check { color: var(--gold); font-weight: 700; }
+.pay-row--refund .pay-row__when { color: var(--gold-pale); }
+.van-cost__other[hidden] { display: none; }

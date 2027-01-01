@@ -145,7 +145,7 @@ export function vanCostLines(van) {
 }
 
 export function emptyCost() {
-  return { monto: null, quienPago: '', estado: 'pendiente', fechaPago: '' };
+  return { monto: null, quienPago: '', quienPagoId: null, estado: 'pendiente', fechaPago: '' };
 }
 
 /** Total de la van = chofer + bencina + TAG + externalidades. Una sola vez por van. */
@@ -197,6 +197,7 @@ function normalizeCost(line, label) {
     value: {
       monto: amount.value,
       quienPago: String(line?.quienPago || '').trim().slice(0, 80),
+      quienPagoId: line?.quienPagoId || null,
       estado,
       fechaPago: estado === 'pagado' ? (line?.fechaPago || new Date().toISOString().slice(0, 10)) : (line?.fechaPago || ''),
     },
@@ -228,14 +229,31 @@ export function summarizePayments(trips, vans) {
   return { driversTotal, vansTotal, total, paid, pending: total - paid, missing, trips: payable };
 }
 
-/** Agrupa los viajes por chofer (el que recibió o recibirá el pago). */
-export function groupByDriver(trips) {
+/**
+ * Gastos de van que alguien pagó de su bolsillo: se le devuelven a esa persona.
+ * Solo los que tienen monto y quién pagó.
+ */
+export function vanReimbursements(vans) {
+  return vans.flatMap((van) => vanCostLines(van)
+    .filter((l) => l.monto !== null && l.monto !== undefined && String(l.quienPago || '').trim())
+    .map((l) => ({
+      vanId: van.id, vanName: van.nombre || 'Van', fecha: van.fecha, key: l.key, label: l.label,
+      monto: l.monto, estado: l.estado, quienPago: String(l.quienPago).trim(), quienPagoId: l.quienPagoId || null,
+    })));
+}
+
+/**
+ * Agrupa por chofer lo que se le debe: sus viajes y los gastos de van que pagó él.
+ * Quien pagó un gasto sin ser chofer de la lista queda en su propio grupo, por nombre.
+ */
+export function groupByDriver(trips, reimbursements = []) {
   const groups = new Map();
+  const nameKey = (name) => `nombre:${String(name).trim().toLowerCase()}`;
   for (const t of trips) {
     const pay = driverPayOf(t);
     const id = pay.driverId || t.driverId || 'sin-chofer';
     const name = pay.driverName || t.driverName || 'Sin chofer';
-    if (!groups.has(id)) groups.set(id, { driverId: id, driverName: name, trips: [], total: 0, pending: 0, missing: 0 });
+    if (!groups.has(id)) groups.set(id, { driverId: id, driverName: name, trips: [], reimbursements: [], total: 0, pending: 0, missing: 0 });
     const g = groups.get(id);
     g.trips.push(t);
     if (pay.monto === null) g.missing += 1;
@@ -243,6 +261,15 @@ export function groupByDriver(trips) {
       g.total += pay.monto;
       if (pay.estado !== 'pagado') g.pending += pay.monto;
     }
+  }
+  for (const r of reimbursements) {
+    const byName = [...groups.values()].find((g) => g.driverName.trim().toLowerCase() === r.quienPago.toLowerCase());
+    const id = r.quienPagoId || byName?.driverId || nameKey(r.quienPago);
+    if (!groups.has(id)) groups.set(id, { driverId: id, driverName: r.quienPago, trips: [], reimbursements: [], total: 0, pending: 0, missing: 0 });
+    const g = groups.get(id);
+    g.reimbursements.push(r);
+    g.total += r.monto;
+    if (r.estado !== 'pagado') g.pending += r.monto;
   }
   return [...groups.values()].sort((a, b) => a.driverName.localeCompare(b.driverName, 'es'));
 }

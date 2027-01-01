@@ -79,3 +79,24 @@ test('viajes antiguos sin datos de pago no fallan', () => {
   assert.equal(vanTotal({}), 0);
   assert.equal(vanPayState({}), 'sin-gastos');
 });
+
+import { vanReimbursements } from '../admin/payments.js';
+
+test('los gastos de van que pagó un chofer se suman a lo que se le debe', () => {
+  const vans = [{ id: 'v1', nombre: 'Van 1', fecha: '2027-01-02', gastos: {
+    chofer: { monto: 30000, estado: 'pagado', quienPago: '' },
+    bencina: { monto: 15000, estado: 'pendiente', quienPago: 'Ana', quienPagoId: 'a' },
+    tag: { monto: 5000, estado: 'pagado', quienPago: 'Ana', quienPagoId: 'a' },
+    externalidades: [{ descripcion: 'Peaje', monto: 2000, estado: 'pendiente', quienPago: 'Pedro' }],
+  } }];
+  const r = vanReimbursements(vans);
+  assert.equal(r.length, 3);
+  const trips = [{ id: 't1', status: 'confirmed', driverId: 'a', driverName: 'Ana', pagoChofer: { monto: 20000, estado: 'pendiente' } }];
+  const groups = groupByDriver(trips, r);
+  const ana = groups.find((g) => g.driverId === 'a');
+  assert.equal(ana.total, 40000);
+  assert.equal(ana.pending, 35000);
+  assert.equal(ana.reimbursements.length, 2);
+  const pedro = groups.find((g) => g.driverName === 'Pedro');
+  assert.equal(pedro.pending, 2000);
+});
