@@ -1212,6 +1212,8 @@ let currentStatus     = 'pending';
 let currentDateFilter = '';
 // Código de descuento filtrado, en forma canónica (ver codeKey). Viaja en la URL: ?codigo=...
 let currentCode       = codeKey(new URLSearchParams(location.search).get('codigo'));
+// Al elegir un código se listan todos sus viajes (cualquier estado); tocar una pestaña vuelve a filtrar por estado.
+let codeShowsAll      = Boolean(currentCode);
 let isEditing         = false;
 let reservations      = {};
 /** Reserva por id: las de la lista o las cargadas por período (tabla y Pagos). */
@@ -1795,6 +1797,7 @@ document.querySelectorAll('.status-tab').forEach(tab => {
     document.querySelectorAll('.status-tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     currentStatus = tab.dataset.status;
+    codeShowsAll = false;
     renderReservations();
   });
 });
@@ -1842,6 +1845,7 @@ function renderCodeList() {
 
 function applyCode(key) {
   currentCode = codeKey(key);
+  codeShowsAll = Boolean(currentCode);
   const option = summarizeCodes(Object.values(reservations)).find(o => o.key === currentCode);
   el('code-filter-input').value = option?.label ?? currentCode;
   el('code-filter-clear').hidden = !currentCode;
@@ -2513,22 +2517,27 @@ function renderReservations() {
     el('day-earnings-value').textContent = fmt(total);
     el('day-earnings-count').textContent = `(${dayItems.length} viaje${dayItems.length !== 1 ? 's' : ''})`;
     el('btn-download-csv').hidden = false;
+  } else if (currentCode && codeShowsAll) {
+    items = Object.values(reservations).filter(matchesCode);
+    el('day-earnings-box').hidden = true;
   } else {
     items = Object.values(reservations).filter(r => r.status === currentStatus && matchesCode(r));
     el('day-earnings-box').hidden = true;
   }
+  const showAllCodeTrips = !currentDateFilter && currentCode && codeShowsAll;
+  document.querySelectorAll('.status-tab').forEach(t => t.classList.toggle('active', !showAllCodeTrips && t.dataset.status === currentStatus));
   renderCodePanel();
 
   if (!items.length) {
     list.innerHTML = `
       <div class="empty-state">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <p>${currentDateFilter ? 'Sin viajes para esta fecha' : `Sin reservas ${statusLabel[currentStatus]?.toLowerCase() ?? ''}`}${currentCode ? ' con este código' : ''}</p>
+        <p>${currentDateFilter ? 'Sin viajes para esta fecha' : showAllCodeTrips ? 'Sin reservas' : `Sin reservas ${statusLabel[currentStatus]?.toLowerCase() ?? ''}`}${currentCode ? ' con este código' : ''}</p>
       </div>`;
     return;
   }
 
-  list.innerHTML = currentDateFilter ? renderStatusGroups(items) : renderDayGroups(items);
+  list.innerHTML = (currentDateFilter || showAllCodeTrips) ? renderStatusGroups(items) : renderDayGroups(items);
 
   list.querySelectorAll('.res-card').forEach(card => {
     card.addEventListener('click', () => openDetail(card.dataset.id));
