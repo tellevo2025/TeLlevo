@@ -246,3 +246,62 @@ export function groupByDriver(trips) {
   }
   return [...groups.values()].sort((a, b) => a.driverName.localeCompare(b.driverName, 'es'));
 }
+
+/* ==========================================
+   SECCIÓN: Flujo de caja (estado financiero)
+========================================== */
+
+/** Precio final del viaje: el manual del admin manda sobre el cotizado. */
+export function tripTotal(trip) {
+  const manual = trip.precioManual;
+  if (manual !== null && manual !== undefined && manual !== '') return Number(manual) || 0;
+  return Number(trip.cotizacion?.total ?? trip.cotizacion?.precio ?? 0) || 0;
+}
+
+/**
+ * Lo que el cliente ya pagó: el total si está saldado; si solo pagó el abono,
+ * el abono registrado (o la mitad, que es lo que se cobra por defecto).
+ */
+export function clientPaidOf(trip) {
+  const total = tripTotal(trip);
+  if (trip.saldoRecibido || trip.status === 'saldado') return total;
+  if (trip.abonoRecibido) return trip.abonoMonto !== null && trip.abonoMonto !== undefined ? Number(trip.abonoMonto) || 0 : Math.round(total / 2);
+  return 0;
+}
+
+/**
+ * Estado financiero del período, total y por día.
+ * Ingresos: lo cobrado a clientes. Gastos: pago a choferes anotado (pagado o por pagar)
+ * y gastos de vans, cada van una sola vez. Los viajes cancelados no suman ingresos.
+ */
+export function buildCashFlow(trips, vans) {
+  const days = new Map();
+  const day = (fecha) => {
+    if (!days.has(fecha)) days.set(fecha, { fecha, ingresos: 0, porCobrar: 0, choferes: 0, vans: 0, viajes: 0 });
+    return days.get(fecha);
+  };
+  for (const t of trips) {
+    const fecha = String(t.fecha || '').slice(0, 10);
+    if (!fecha) continue;
+    const pay = driverPayOf(t);
+    const cancelled = t.status === 'cancelled';
+    if (cancelled && pay.monto === null) continue;
+    const d = day(fecha);
+    if (!cancelled) {
+      const paid = clientPaidOf(t);
+      d.ingresos += paid;
+      d.porCobrar += Math.max(0, tripTotal(t) - paid);
+      d.viajes += 1;
+    }
+    if (pay.monto !== null) d.choferes += pay.monto;
+  }
+  for (const v of vans) day(v.fecha).vans += vanTotal(v);
+  const list = [...days.values()]
+    .map((d) => ({ ...d, gastos: d.choferes + d.vans, resultado: d.ingresos - d.choferes - d.vans }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const sum = (k) => list.reduce((s, d) => s + d[k], 0);
+  return {
+    ingresos: sum('ingresos'), porCobrar: sum('porCobrar'), choferes: sum('choferes'), vans: sum('vans'),
+    gastos: sum('gastos'), resultado: sum('resultado'), viajes: sum('viajes'), days: list,
+  };
+}
