@@ -2599,6 +2599,9 @@ const payPill = (trip) => {
 const fmtStamp = (iso) => (iso ? fmtDateTime(new Date(iso)) : '');
 
 /** Sección "Pago al chofer" del detalle. El monto se ingresa a mano; vacío ≠ $0. */
+/** "02-01" para la fecha de pago; vacío muestra "Elegir". */
+const shortPayDate = (iso) => (iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) : 'Elegir');
+
 function driverPaySection(r) {
   if (!r.driverId && !hasDriverPay(r)) {
     return `
@@ -2637,7 +2640,12 @@ function driverPaySection(r) {
           </div>
           <div class="pay-field">
             <label for="pay-date">Fecha de pago</label>
-            <input id="pay-date" type="date" value="${escHtml(pay.fechaPago)}">
+            <!-- El selector nativo queda invisible encima del botón: se ve solo el calendario y la fecha corta -->
+            <span class="pay-date">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span class="pay-date__text" id="pay-date-text">${escHtml(shortPayDate(pay.fechaPago))}</span>
+              <input id="pay-date" class="pay-date__input" type="date" value="${escHtml(pay.fechaPago)}">
+            </span>
           </div>
           <div class="pay-field">
             <label for="pay-method">Medio de pago</label>
@@ -2862,6 +2870,7 @@ function renderDetail(r) {
 
   // ── Wire up buttons ────────────────────────────────────────────────────────
   el('driver-pay-form')?.addEventListener('submit', (e) => { e.preventDefault(); saveDriverPay(r); });
+  el('pay-date')?.addEventListener('change', (e) => { el('pay-date-text').textContent = shortPayDate(e.target.value); });
   el('detail-cancel-btn').disabled = r.status === 'cancelled';
   el('couple-link-select')?.addEventListener('change', async (e) => {
     const select = e.target;

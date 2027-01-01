@@ -613,3 +613,20 @@ body { background: radial-gradient(1200px 600px at 100% -10%, rgba(27, 58, 107, 
 }
 .pill { letter-spacing: .02em; }
 .pay-group__due--missing strong { color: var(--state-warn); }
+
+/* Fecha de pago compacta: ícono de calendario + fecha corta; el selector nativo va invisible encima */
+.pay-date {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-2);
+  width: 100%; min-width: 0; height: var(--tap); padding: 0 var(--space-3);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--gold); transition: border-color var(--ease);
+}
+.pay-date:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 168, 76, .12); }
+.pay-date__text { font-size: .95rem; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay-field .pay-date__input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0;
+  border: none; background: transparent; opacity: 0; cursor: pointer;
+}
+.pay-date__input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.pay-box__grid > .pay-field { min-width: 0; }
+.pay-field select, .pay-field input { min-width: 0; width: 100%; }
