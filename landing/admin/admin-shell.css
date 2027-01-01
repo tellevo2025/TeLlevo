@@ -25,6 +25,7 @@
   --state-ok-bg:    rgba(72, 187, 120, .14);
   --state-danger:   #FC8181;     /* cancelado / perdido / alerta */
   --state-danger-bg: rgba(252, 129, 129, .12);
+  --state-danger-strong: #C53030; /* fondo de botón con texto blanco (5.9:1) */
   --state-info:     #4A9EFF;     /* cotizado */
   --state-info-bg:  rgba(74, 158, 255, .14);
   --state-warn:     #F5A623;     /* pendiente */
@@ -188,3 +189,157 @@
 .pay-box__actions { display: flex; gap: var(--space-2); }
 .pay-box__actions .btn-primary { flex: 1; min-height: var(--tap); }
 .pay-box--nodriver { font-size: .85rem; color: var(--muted); }
+
+/* ==========================================
+   SECCIÓN: Navegación por día (Operaciones y tablas)
+========================================== */
+.ops-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.day-nav { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.day-nav__arrow, .day-nav__today {
+  min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-3);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: border-color var(--ease), color var(--ease);
+}
+.day-nav__today { font-size: .82rem; color: var(--gold); border-color: rgba(201, 168, 76, .5); }
+.day-nav__arrow:hover, .day-nav__today:hover, .day-nav__arrow:focus-visible, .day-nav__today:focus-visible { border-color: var(--gold); color: var(--gold); }
+.day-nav__date {
+  min-height: var(--tap); padding: 0 var(--space-3); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font: inherit; font-size: 16px; color-scheme: dark;
+}
+.ops-toolbar__new { min-height: var(--tap); }
+.ops-day { margin-bottom: var(--space-4); font-size: .85rem; color: var(--muted); }
+
+/* ==========================================
+   SECCIÓN: Bloques de Operaciones
+========================================== */
+.ops-block { margin-bottom: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.ops-block__head {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0 var(--space-4);
+  cursor: pointer; list-style: none; user-select: none;
+}
+.ops-block__head::-webkit-details-marker { display: none; }
+.ops-block__head:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.ops-block__dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.ops-block__dot--warn { background: var(--state-warn); }
+.ops-block__dot--info { background: var(--state-info); }
+.ops-block__dot--gold { background: var(--gold); box-shadow: 0 0 8px rgba(201, 168, 76, .6); }
+.ops-block__title { flex: 1; font-size: .85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-strong); }
+.ops-block__count { font-size: 1rem; font-weight: 700; color: var(--gold); }
+.ops-block__chevron { color: var(--muted); transition: transform var(--ease); }
+.ops-block[open] .ops-block__chevron { transform: rotate(-90deg); }
+.ops-block__body { display: grid; gap: var(--space-3); padding: 0 var(--space-3) var(--space-3); }
+.ops-block__empty { padding: var(--space-2) var(--space-2) var(--space-3); font-size: .85rem; color: var(--muted); }
+@media (min-width: 768px) { .ops-block__body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── Tarjeta de viaje ── */
+.op-card { display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.op-card__open {
+  display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4);
+  background: transparent; border: none; border-radius: var(--radius) var(--radius) 0 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.op-card__open:hover { background: rgba(255, 255, 255, .03); }
+.op-card__open:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.op-card__driver { font-size: 1.05rem; font-weight: 600; color: var(--state-info); }
+.op-card__driver--none { color: var(--state-warn); }
+.op-card__line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.op-card__time, .van-trip__time, .van-trips__time { font-weight: 700; color: var(--gold-b); font-variant-numeric: tabular-nums; }
+.op-card__client { font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.op-card__route { font-size: .82rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.op-card__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border-soft);
+}
+.op-card__remove, .op-card__action {
+  min-height: 40px; padding: 0 var(--space-3); background: transparent; border: none; border-radius: var(--radius);
+  color: var(--muted); font-size: .85rem; font-weight: 600; cursor: pointer; transition: color var(--ease), background var(--ease);
+}
+.op-card__remove:hover, .op-card__remove:focus-visible { color: var(--state-danger); background: var(--state-danger-bg); }
+.op-card__action:hover, .op-card__action:focus-visible { color: var(--gold); background: rgba(201, 168, 76, .08); }
+.op-add-driver {
+  min-height: 40px; padding: 0 var(--space-3); background: var(--state-danger-strong); border: none; border-radius: var(--radius);
+  color: var(--text-strong); font-size: .82rem; font-weight: 700; letter-spacing: .02em; cursor: pointer; transition: filter var(--ease);
+}
+.op-add-driver:hover, .op-add-driver:focus-visible { filter: brightness(1.1); outline: 2px solid var(--text-strong); outline-offset: 1px; }
+.op-driver-select { width: auto; min-width: 180px; min-height: 40px; }
+
+/* ── Tarjeta de van ── */
+.van-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.van-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.van-card__name {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0;
+  background: none; border: none; color: var(--text-strong); font-size: 1.05rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+}
+.van-card__name svg { color: var(--muted); }
+.van-card__name:hover svg, .van-card__name:focus-visible svg { color: var(--gold); }
+.van-card__value { font-size: 1.1rem; font-weight: 700; color: var(--state-ok); }
+.van-card__driver { font-size: .85rem; color: var(--muted); }
+.van-card__driver strong { color: var(--text); }
+.van-card__missing { color: var(--state-warn); }
+.van-card__progress { display: flex; align-items: center; gap: var(--space-3); }
+.van-card__bar { flex: 1; height: 10px; background: var(--bg); border-radius: var(--radius-full); overflow: hidden; }
+.van-card__fill { display: block; height: 100%; background: var(--gradient-gold); border-radius: var(--radius-full); transition: width .4s ease; }
+.van-card__count { font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.van-card__alert {
+  padding: var(--space-3); background: var(--state-danger-bg); border: 1.5px solid var(--state-danger); border-radius: var(--radius);
+  color: var(--state-danger); font-size: .85rem; font-weight: 700; letter-spacing: .04em; text-align: center; text-transform: uppercase;
+}
+.van-card__trips { display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.van-trip { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); align-items: baseline; padding: var(--space-2); border-radius: var(--radius); }
+.van-trip__client { padding: 0; background: none; border: none; color: var(--text-strong); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.van-trip__client:hover, .van-trip__client:focus-visible { color: var(--gold); text-decoration: underline; }
+.van-trip__addr, .van-trip__driver { grid-column: 2; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.van-trip__driver { color: var(--state-info); }
+.van-trip--missing { background: var(--state-danger-bg); border: 1px solid rgba(252, 129, 129, .5); }
+.van-trip--missing .op-add-driver, .van-trip--missing .op-driver-select { grid-column: 1 / -1; width: 100%; margin-top: var(--space-2); }
+.van-card__empty { font-size: .85rem; color: var(--muted); }
+.van-card__costs { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-soft); font-size: .85rem; color: var(--muted); }
+.van-card__costs strong { color: var(--text-strong); }
+.van-card__foot { display: flex; justify-content: space-between; margin: 0 calc(var(--space-3) * -1) calc(var(--space-3) * -1); }
+
+/* ==========================================
+   SECCIÓN: Ventana de la van
+========================================== */
+.van-dialog {
+  width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: auto; padding: var(--space-4);
+  background: var(--surface); color: var(--text); border: 1px solid rgba(201, 168, 76, .35); border-radius: var(--radius-lg);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+}
+.van-dialog::backdrop { background: rgba(3, 8, 16, .75); }
+.van-dialog__title { font-size: 1.1rem; font-weight: 700; color: var(--gold); }
+.van-dialog__sub { margin-bottom: var(--space-4); font-size: .82rem; color: var(--muted); }
+.van-dialog__set { margin-top: var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.van-dialog__set legend { padding: 0 var(--space-2); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.van-dialog__hint { margin-bottom: var(--space-3); font-size: .8rem; color: var(--muted); }
+.van-dialog__add { width: 100%; min-height: var(--tap); margin-top: var(--space-2); }
+.van-dialog__total { margin-top: var(--space-3); font-size: .95rem; text-align: right; color: var(--muted); }
+.van-dialog__total strong { font-size: 1.15rem; color: var(--text-strong); }
+.van-dialog__actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+.van-dialog__actions .btn-primary { flex: 1; min-height: var(--tap); }
+.van-dialog__actions .btn-secondary { min-height: var(--tap); }
+.van-trips { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+.van-trips__item {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px var(--space-3); align-items: center;
+  min-height: var(--tap); padding: var(--space-2); border-radius: var(--radius); cursor: pointer;
+}
+.van-trips__item:hover { background: rgba(255, 255, 255, .04); }
+.van-trips__item input { width: 20px; height: 20px; accent-color: var(--gold); }
+.van-trips__client { color: var(--text-strong); font-weight: 600; overflow-wrap: anywhere; }
+.van-trips__client em { color: var(--muted); font-weight: 400; }
+.van-trips__addr { grid-column: 3; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+.van-trips__item--taken { opacity: .55; cursor: not-allowed; }
+.van-cost { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-soft); }
+.van-cost__head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.van-cost__label { font-weight: 700; color: var(--text-strong); }
+.van-cost__desc {
+  flex: 1; min-height: var(--tap); padding: 0 var(--space-3); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font: inherit; font-size: 16px;
+}
+.van-cost__desc:focus { border-color: var(--gold); outline: none; }
+.van-cost__del {
+  width: var(--tap); height: var(--tap); background: transparent; border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--muted); cursor: pointer;
+}
+.van-cost__del:hover, .van-cost__del:focus-visible { color: var(--state-danger); border-color: var(--state-danger); }
+.van-cost__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.van-cost__note { grid-column: 1 / -1; }
+@media (min-width: 768px) { .van-cost__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

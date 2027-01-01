@@ -689,6 +689,7 @@
     <nav aria-label="Secciones">
       <div class="sidebar__group">
         <p class="sidebar__label">Operación</p>
+        <button class="sidebar__item" data-view="operations" data-title="Operaciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="15" height="11" rx="2"/><path d="M16 11h4l3 3v4h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>Operaciones</button>
         <button class="sidebar__item" data-view="drivers" data-title="Choferes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M17 11l2 2 4-4"/></svg>Choferes</button>
         <button class="sidebar__item" data-view="service-list" data-title="Lista del día"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Lista del día</button>
       </div>
@@ -724,6 +725,57 @@
       <span class="sync-status__label" id="sync-status-label">En vivo</span>
     </span>
   </header>
+
+  <!-- Operaciones -->
+  <main id="view-operations" class="view" hidden>
+    <div class="ops-toolbar">
+      <div class="day-nav" role="group" aria-label="Día de operación">
+        <button type="button" class="day-nav__arrow" id="ops-prev" aria-label="Día anterior">‹</button>
+        <label class="sr-only" for="ops-date">Día</label>
+        <input type="date" id="ops-date" class="day-nav__date">
+        <button type="button" class="day-nav__arrow" id="ops-next" aria-label="Día siguiente">›</button>
+        <button type="button" class="day-nav__today" id="ops-today">Hoy</button>
+      </div>
+      <button type="button" class="btn-primary ops-toolbar__new" id="ops-new-van">+ Nueva van</button>
+    </div>
+    <p class="ops-day" id="ops-day-label"></p>
+    <div id="ops-content" aria-live="polite"></div>
+  </main>
+
+  <dialog class="van-dialog" id="van-dialog" aria-labelledby="van-dialog-title">
+    <form id="van-form" novalidate>
+      <h2 class="van-dialog__title" id="van-dialog-title">Van</h2>
+      <p class="van-dialog__sub" id="van-dialog-sub"></p>
+      <div class="pay-box__grid">
+        <div class="pay-field">
+          <label for="van-name">Nombre</label>
+          <input id="van-name" type="text" maxlength="40" autocomplete="off" required>
+        </div>
+        <div class="pay-field">
+          <label for="van-driver">Conductor de la van</label>
+          <input id="van-driver" type="text" maxlength="80" list="van-driver-options" autocomplete="off">
+          <datalist id="van-driver-options"></datalist>
+        </div>
+      </div>
+      <fieldset class="van-dialog__set">
+        <legend>Viajes que atiende</legend>
+        <div id="van-trips" class="van-trips"></div>
+      </fieldset>
+      <fieldset class="van-dialog__set">
+        <legend>Gastos de la van</legend>
+        <p class="van-dialog__hint">Se cuentan una sola vez, aunque la van tenga varios viajes. Montos escritos a mano.</p>
+        <div id="van-costs"></div>
+        <div id="van-extras"></div>
+        <button type="button" class="btn-secondary van-dialog__add" id="van-add-extra">+ Agregar externalidad</button>
+        <p class="van-dialog__total">Total van: <strong id="van-total">$0</strong></p>
+      </fieldset>
+      <p class="pay-box__error" id="van-error" role="alert"></p>
+      <div class="van-dialog__actions">
+        <button type="submit" class="btn-primary" id="van-save">Guardar van</button>
+        <button type="button" class="btn-secondary" id="van-close">Cerrar</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Reservas -->
   <main id="view-reservations" class="view">
@@ -1085,7 +1137,9 @@ import {
 } from '/admin/discount-code.js';
 import {
   PAY_STATUS, PAY_METHOD, MISSING_PAY_LABEL, formatCLP, driverPayOf, hasDriverPay, buildDriverPay, driverPayWarning,
+  VAN_COST_ITEMS, emptyCost, vanCostLines, vanTotal, vanPayState, VAN_PAY_LABEL, buildVanCosts,
 } from '/admin/payments.js';
+import { groupOperations, vanOfTrip, nextVanName, buildVanBasics, vanTripsValue } from '/admin/operations.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
 
@@ -1223,6 +1277,7 @@ document.querySelectorAll(NAV_SELECTOR).forEach(btn => {
     const view = btn.dataset.view;
     document.querySelectorAll('#app main.view').forEach(m => { m.hidden = m.id !== `view-${view}`; });
     if (view === 'codes') loadCodeCatalog();
+    if (view === 'operations') openOperations();
     if (view === 'stats') loadStats();
     if (view === 'manual') renderManualDriverOptions();
     if (view === 'service-list') openServiceList();
@@ -1240,6 +1295,7 @@ function _fsDocToObj(doc) {
     if ('booleanValue'   in v) return v.booleanValue;
     if ('nullValue'      in v) return null;
     if ('timestampValue' in v) return new Date(v.timestampValue);
+    if ('arrayValue'     in v) return (v.arrayValue.values || []).map(parseVal);
     if ('mapValue'       in v) {
       const m = {};
       for (const [k2, v2] of Object.entries(v.mapValue.fields || {})) m[k2] = parseVal(v2);
@@ -1256,6 +1312,7 @@ function _fsToVal(val) {
   if (typeof val === 'number') return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
   if (typeof val === 'string') return { stringValue: val };
   if (val instanceof Date) return { timestampValue: val.toISOString() };
+  if (Array.isArray(val)) return { arrayValue: { values: val.map(_fsToVal) } };
   if (typeof val === 'object') return { mapValue: { fields: Object.fromEntries(Object.entries(val).map(([k, v]) => [k, _fsToVal(v)])) } };
   return { stringValue: String(val) };
 }
@@ -1350,6 +1407,7 @@ async function dbUpdate(coll, docId, fields) {
     if (coll === 'reservations' && reservations[docId]) {
       reservations[docId] = { ...reservations[docId], ...stamped, updatedAt: new Date() };
       renderReservations(); updateBadges();
+      if (!el('view-operations').hidden) renderOperations();
       if (selectedId && reservations[selectedId] && !isEditing) renderDetail(reservations[selectedId]);
     }
     if (coll === 'reservations' && Object.keys(fields).some(key => EXTERNAL_FIELDS.has(key))) queueExternalSync(docId);
@@ -1480,6 +1538,7 @@ function renderAll({ detail = false } = {}) {
   renderReservations(); updateBadges(); renderDrivers(); renderServiceList();
   if (!el('view-service-list').hidden) loadServiceEtas(el('service-list-date').value);
   if (!el('view-codes').hidden) renderCodes();
+  if (!el('view-operations').hidden) renderOperations();
   if (detail && selectedId && reservations[selectedId] && !isEditing) renderDetail(reservations[selectedId]);
 }
 
@@ -2460,7 +2519,7 @@ const PAY_PILL = { pagado: 'ok', pendiente: 'warn' };
 const payPill = (trip) => {
   const pay = driverPayOf(trip);
   if (pay.monto === null && pay.estado !== 'pagado') return `<span class="pill pill--warn">${MISSING_PAY_LABEL}</span>`;
-  return `<span class="pill pill--${PAY_PILL[pay.estado]}">${PAY_STATUS[pay.estado]}</span>`;
+  return `<span class="pill pill--${PAY_PILL[pay.estado]}">${pay.estado === 'pagado' ? 'Pagado' : 'Pago pendiente'}</span>`;
 };
 const fmtStamp = (iso) => (iso ? fmtDateTime(new Date(iso)) : '');
 
@@ -3245,6 +3304,379 @@ function renderServiceList() {
     ? `<ol class="service-list">${trips.map(renderServiceCard).join('')}</ol>`
     : '<div class="empty-state"><p>Sin servicios confirmados para este día</p></div>';
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// OPERACIONES Y VANS
+// Una van reparte y recoge choferes (no lleva clientes). Colección `vans`, un
+// documento por van y fecha, con los viajes que atiende y sus gastos.
+// ════════════════════════════════════════════════════════════════════════════
+const VANS_COLLECTION = 'vans';
+const vans = {};                      // id → van
+const loadedVanRanges = new Set();    // "desde|hasta" ya cargados
+const opsCollapsed = new Set();       // bloques plegados por el usuario
+
+/** Carga las vans con fecha entre from y to (AAAA-MM-DD, inclusive). */
+async function loadVans(from, to, { force = false } = {}) {
+  const key = `${from}|${to}`;
+  if (!force && loadedVanRanges.has(key)) return;
+  await _ensureFreshToken();
+  const docs = await _fsQuery({
+    from: [{ collectionId: VANS_COLLECTION }],
+    where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: from } } },
+      { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: to } } },
+    ] } },
+  });
+  Object.keys(vans).filter(id => vans[id].fecha >= from && vans[id].fecha <= to).forEach(id => delete vans[id]);
+  docs.forEach(v => { vans[v.id] = v; });
+  loadedVanRanges.add(key);
+}
+
+async function saveVanDoc(id, data) {
+  await _ensureFreshToken();
+  if (id) {
+    await _fsUpdate(VANS_COLLECTION, id, data, window._fbToken);
+    vans[id] = { ...vans[id], ...data };
+    return id;
+  }
+  const newId = crypto.randomUUID().replace(/-/g, '');
+  await _fsCommit({
+    update: { name: _fsDocName(VANS_COLLECTION, newId), fields: _fsFields(data) },
+    currentDocument: { exists: false },
+  }, window._fbToken);
+  vans[newId] = { id: newId, ...data };
+  return newId;
+}
+
+const opsDate = () => el('ops-date').value || localToday();
+const shiftISO = (iso, days) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+async function openOperations(iso = opsDate()) {
+  el('ops-date').value = iso;
+  el('ops-day-label').textContent = fmtDayHeading(iso);
+  renderOperations();
+  try {
+    await loadVans(iso, iso);
+  } catch (e) {
+    toast('⚠ No se pudieron cargar las vans: ' + (e.message || 'intenta de nuevo'), 'error');
+  }
+  renderOperations();
+}
+
+el('ops-date').addEventListener('change', () => openOperations(el('ops-date').value));
+el('ops-prev').addEventListener('click', () => openOperations(shiftISO(opsDate(), -1)));
+el('ops-next').addEventListener('click', () => openOperations(shiftISO(opsDate(), 1)));
+el('ops-today').addEventListener('click', () => openOperations(localToday()));
+el('ops-new-van').addEventListener('click', () => openVanDialog(null));
+
+const routeLine = (t) => `${escHtml(t.origen || 'Sin origen')} → ${escHtml(t.destino || 'Sin destino')}`;
+const timeLabel = (t) => (hasTime(t.hora) ? timeKey(t.hora) : '--:--');
+const STATUS_PILL = { pending: 'warn', confirmed: 'ok', saldado: 'ok', completed: 'muted' };
+
+function driverPicker(tripId, label) {
+  return `<button type="button" class="op-add-driver" data-pick-driver="${escHtml(tripId)}">${label}</button>`;
+}
+
+function opTripCard(t, { removable }) {
+  return `
+    <article class="op-card">
+      <button type="button" class="op-card__open" data-open-trip="${escHtml(t.id)}" aria-label="Ver detalle de ${escHtml(t.nombre || 'viaje')}">
+        <span class="op-card__driver${t.driverName ? '' : ' op-card__driver--none'}">${escHtml(t.driverName || 'Sin chofer')}</span>
+        <span class="op-card__line">
+          <span class="op-card__time">${timeLabel(t)}</span>
+          <span class="op-card__client">${escHtml(t.nombre || 'Sin nombre')}</span>
+          <span class="pill pill--${STATUS_PILL[t.status] || 'muted'}">${statusLabel[t.status] || t.status}</span>
+        </span>
+        <span class="op-card__route">${routeLine(t)}</span>
+      </button>
+      <div class="op-card__foot">
+        ${t.driverId ? payPill(t) : driverPicker(t.id, '+ Asignar chofer')}
+        ${removable && t.driverId ? `<button type="button" class="op-card__remove" data-remove-driver="${escHtml(t.id)}">Quitar</button>` : ''}
+      </div>
+    </article>`;
+}
+
+function vanCard({ van, trips, withDriver, missingDriver }) {
+  const total = trips.length;
+  const pct = total ? Math.round((withDriver / total) * 100) : 0;
+  const costs = vanTotal(van);
+  const payState = vanPayState(van);
+  const payClass = { 'sin-gastos': 'muted', pendiente: 'warn', parcial: 'warn', pagado: 'ok' }[payState];
+  const rows = trips.map(t => t.driverId ? `
+      <li class="van-trip">
+        <span class="van-trip__time">${timeLabel(t)}</span>
+        <button type="button" class="van-trip__client" data-open-trip="${escHtml(t.id)}">${escHtml(t.nombre || 'Sin nombre')}</button>
+        <span class="van-trip__addr">${escHtml(t.origen || '')}</span>
+        <span class="van-trip__driver">${escHtml(t.driverName)}</span>
+      </li>` : `
+      <li class="van-trip van-trip--missing">
+        <span class="van-trip__time">${timeLabel(t)}</span>
+        <button type="button" class="van-trip__client" data-open-trip="${escHtml(t.id)}">${escHtml(t.nombre || 'Sin nombre')}</button>
+        <span class="van-trip__addr">${escHtml(t.origen || '')}</span>
+        ${driverPicker(t.id, '+ Añadir chofer')}
+      </li>`).join('');
+  return `
+    <article class="van-card">
+      <header class="van-card__head">
+        <button type="button" class="van-card__name" data-edit-van="${escHtml(van.id)}" aria-label="Editar ${escHtml(van.nombre)}">
+          ${escHtml(van.nombre)}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        <span class="van-card__value" title="Suma del valor de los viajes">${fmt(vanTripsValue(trips, tripPrice))}</span>
+      </header>
+      <p class="van-card__driver">Conductor: ${van.conductor ? `<strong>${escHtml(van.conductor)}</strong>` : '<span class="van-card__missing">sin conductor</span>'}</p>
+      <div class="van-card__progress">
+        <div class="van-card__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${withDriver}" aria-label="Viajes con chofer">
+          <span class="van-card__fill" style="width:${pct}%"></span>
+        </div>
+        <span class="van-card__count">${withDriver}/${total}</span>
+      </div>
+      ${missingDriver ? `<p class="van-card__alert" role="alert">⚠ ${missingDriver} viaje${missingDriver === 1 ? '' : 's'} sin chofer</p>` : ''}
+      ${total ? `<ul class="van-card__trips">${rows}</ul>` : '<p class="van-card__empty">Sin viajes asociados. Tócala en Editar para agregarlos.</p>'}
+      <div class="van-card__costs">
+        <span>Gasto van: <strong>${fmt(costs)}</strong></span>
+        <span class="pill pill--${payClass}">${VAN_PAY_LABEL[payState]}</span>
+      </div>
+      <footer class="van-card__foot">
+        <button type="button" class="op-card__action" data-edit-van="${escHtml(van.id)}">Editar</button>
+        <button type="button" class="op-card__remove" data-delete-van="${escHtml(van.id)}">Quitar</button>
+      </footer>
+    </article>`;
+}
+
+function opsBlock(key, title, count, dot, body, empty) {
+  return `
+    <details class="ops-block" data-block="${key}" ${opsCollapsed.has(key) ? '' : 'open'}>
+      <summary class="ops-block__head">
+        <span class="ops-block__dot ops-block__dot--${dot}" aria-hidden="true"></span>
+        <span class="ops-block__title">${title}</span>
+        <span class="ops-block__count">${count}</span>
+        <svg class="ops-block__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </summary>
+      <div class="ops-block__body">${body || `<p class="ops-block__empty">${empty}</p>`}</div>
+    </details>`;
+}
+
+function renderOperations() {
+  const iso = opsDate();
+  const dayTrips = Object.values(reservations).filter(r => toISODate(r.fecha) === iso);
+  const dayVans = Object.values(vans).filter(v => v.fecha === iso);
+  const g = groupOperations(dayTrips, dayVans);
+  el('ops-content').innerHTML =
+    opsBlock('unassigned', 'Sin asignar', g.unassigned.length, 'warn',
+      g.unassigned.map(t => opTripCard(t, { removable: false })).join(''), 'Todos los viajes tienen chofer o van.') +
+    opsBlock('assigned', 'Chofer asignado', g.assigned.length, 'info',
+      g.assigned.map(t => opTripCard(t, { removable: true })).join(''), 'Sin viajes con chofer fuera de una van.') +
+    opsBlock('vans', 'Van armada', g.vans.length, 'gold',
+      g.vans.map(vanCard).join(''), 'Sin vans armadas este día.');
+}
+
+el('ops-content').addEventListener('toggle', (e) => {
+  const block = e.target.closest?.('.ops-block');
+  if (!block) return;
+  if (block.open) opsCollapsed.delete(block.dataset.block); else opsCollapsed.add(block.dataset.block);
+}, true);
+
+el('ops-content').addEventListener('click', async (e) => {
+  const open = e.target.closest('[data-open-trip]');
+  if (open) { openDetail(open.dataset.openTrip); return; }
+
+  const pick = e.target.closest('[data-pick-driver]');
+  if (pick) {
+    const options = Object.values(drivers).filter(d => d.activo !== false)
+      .map(d => `<option value="${escHtml(d.id)}">${escHtml(d.nombre)}</option>`).join('');
+    const select = document.createElement('select');
+    select.className = 'driver-select op-driver-select';
+    select.dataset.assignTrip = pick.dataset.pickDriver;
+    select.setAttribute('aria-label', 'Elegir chofer');
+    select.innerHTML = `<option value="">Elegir chofer…</option>${options}`;
+    pick.replaceWith(select);
+    select.focus();
+    return;
+  }
+
+  const remove = e.target.closest('[data-remove-driver]');
+  if (remove) {
+    const r = reservations[remove.dataset.removeDriver];
+    if (!r) return;
+    const warning = driverPayWarning(r, 'driver');
+    if (!confirm(`${warning ? `${warning}\n\n` : ''}¿Quitar a ${r.driverName} de este viaje?`)) return;
+    await dbUpdate('reservations', r.id, { driverId: null, driverName: null });
+    return;
+  }
+
+  const edit = e.target.closest('[data-edit-van]');
+  if (edit) { openVanDialog(edit.dataset.editVan); return; }
+
+  const del = e.target.closest('[data-delete-van]');
+  if (del) {
+    const van = vans[del.dataset.deleteVan];
+    if (!van) return;
+    const costs = vanTotal(van);
+    const note = costs ? ` Tiene gastos registrados por ${fmt(costs)} que también se borrarán.` : '';
+    if (!confirm(`¿Quitar ${van.nombre}? Los viajes quedan, solo se deshace la van.${note}`)) return;
+    try {
+      await _ensureFreshToken();
+      await _fsDel(VANS_COLLECTION, van.id, window._fbToken);
+      delete vans[van.id];
+      renderOperations();
+      toast(`${van.nombre} quitada`, 'success');
+    } catch (err) {
+      toast('⚠ No se pudo quitar la van: ' + (err.message || 'intenta de nuevo'), 'error');
+    }
+  }
+});
+
+el('ops-content').addEventListener('change', async (e) => {
+  const select = e.target.closest('[data-assign-trip]');
+  if (!select || !select.value) return;
+  const r = reservations[select.dataset.assignTrip];
+  const driver = drivers[select.value];
+  if (!r || !driver) return;
+  if (!confirmDriverChange(r, driver.id)) { renderOperations(); return; }
+  select.disabled = true;
+  await dbUpdate('reservations', r.id, { driverId: driver.id, driverName: driver.nombre });
+  toast(`✓ ${driver.nombre} asignado`, 'success');
+  renderOperations();
+});
+
+// ── Ventana de la van ─────────────────────────────────────────────────────
+let editingVanId = null;
+
+const costRowHtml = (key, label, line, { extra = false } = {}) => `
+  <div class="van-cost" data-cost="${key}">
+    <div class="van-cost__head">
+      ${extra
+        ? `<label class="sr-only" for="vc-${key}-desc">Descripción</label>
+           <input class="van-cost__desc" id="vc-${key}-desc" data-f="descripcion" type="text" maxlength="120" placeholder="Descripción (ej. estacionamiento)" value="${escHtml(line.descripcion || '')}">
+           <button type="button" class="van-cost__del" data-del-extra aria-label="Quitar externalidad">✕</button>`
+        : `<span class="van-cost__label">${label}</span>`}
+    </div>
+    <div class="van-cost__grid">
+      <div class="pay-field"><label for="vc-${key}-monto">Monto</label>
+        <input id="vc-${key}-monto" data-f="monto" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej: 15.000"
+          value="${line.monto === null || line.monto === undefined ? '' : escHtml(Number(line.monto).toLocaleString('es-CL'))}"></div>
+      <div class="pay-field"><label for="vc-${key}-quien">Quién pagó</label>
+        <input id="vc-${key}-quien" data-f="quienPago" type="text" maxlength="80" value="${escHtml(line.quienPago || '')}"></div>
+      <div class="pay-field"><label for="vc-${key}-estado">Estado</label>
+        <select id="vc-${key}-estado" data-f="estado">
+          <option value="pendiente" ${line.estado !== 'pagado' ? 'selected' : ''}>Pendiente</option>
+          <option value="pagado" ${line.estado === 'pagado' ? 'selected' : ''}>Pagado</option>
+        </select></div>
+      <div class="pay-field"><label for="vc-${key}-fecha">Fecha de pago</label>
+        <input id="vc-${key}-fecha" data-f="fechaPago" type="date" value="${escHtml(line.fechaPago || '')}"></div>
+      ${extra ? `<div class="pay-field van-cost__note"><label for="vc-${key}-nota">Nota (opcional)</label>
+        <input id="vc-${key}-nota" data-f="nota" type="text" maxlength="300" value="${escHtml(line.nota || '')}"></div>` : ''}
+    </div>
+  </div>`;
+
+let extraSeq = 0;
+function addExtraRow(line = { ...emptyCost(), descripcion: '', nota: '' }) {
+  extraSeq += 1;
+  el('van-extras').insertAdjacentHTML('beforeend', costRowHtml(`x${extraSeq}`, '', line, { extra: true }));
+}
+
+function readCostRow(row) {
+  return Object.fromEntries([...row.querySelectorAll('[data-f]')].map(i => [i.dataset.f, i.value]));
+}
+
+function readVanCostsForm() {
+  const form = {};
+  VAN_COST_ITEMS.forEach(({ key }) => { form[key] = readCostRow(el('van-costs').querySelector(`[data-cost="${key}"]`)); });
+  form.externalidades = [...el('van-extras').querySelectorAll('.van-cost')].map(readCostRow);
+  return form;
+}
+
+function updateVanTotal() {
+  const built = buildVanCosts(readVanCostsForm());
+  el('van-total').textContent = built.ok ? fmt(vanTotal({ gastos: built.value })) : '—';
+}
+
+function openVanDialog(vanId) {
+  const iso = vanId ? vans[vanId]?.fecha : opsDate();
+  const van = vanId ? vans[vanId] : { nombre: nextVanName(Object.values(vans).filter(v => v.fecha === iso)), fecha: iso, reservaIds: [], gastos: {} };
+  if (!van) return;
+  editingVanId = vanId;
+  el('van-dialog-title').textContent = vanId ? `Editar ${van.nombre}` : 'Nueva van';
+  el('van-dialog-sub').textContent = fmtDayHeading(iso);
+  el('van-name').value = van.nombre || '';
+  el('van-driver').value = van.conductor || '';
+  el('van-driver-options').innerHTML = Object.values(drivers).filter(d => d.activo !== false)
+    .map(d => `<option value="${escHtml(d.nombre)}"></option>`).join('');
+
+  const dayVans = Object.values(vans).filter(v => v.fecha === iso);
+  const dayTrips = groupOperations(Object.values(reservations).filter(r => toISODate(r.fecha) === iso), []);
+  const trips = [...dayTrips.unassigned, ...dayTrips.assigned].sort((a, b) => timeLabel(a).localeCompare(timeLabel(b)));
+  el('van-trips').innerHTML = trips.length ? trips.map(t => {
+    const other = vanOfTrip(t.id, dayVans, vanId);
+    return `
+      <label class="van-trips__item${other ? ' van-trips__item--taken' : ''}">
+        <input type="checkbox" value="${escHtml(t.id)}" ${(van.reservaIds || []).includes(t.id) ? 'checked' : ''} ${other ? 'disabled' : ''}>
+        <span class="van-trips__time">${timeLabel(t)}</span>
+        <span class="van-trips__client">${escHtml(t.nombre || 'Sin nombre')}${other ? ` <em>(en ${escHtml(other.nombre)})</em>` : ''}</span>
+        <span class="van-trips__addr">${escHtml(t.origen || '')}</span>
+      </label>`;
+  }).join('') : '<p class="van-dialog__hint">No hay viajes este día.</p>';
+
+  const lines = vanCostLines(van);
+  el('van-costs').innerHTML = VAN_COST_ITEMS.map(({ key, label }) => costRowHtml(key, label, lines.find(l => l.key === key))).join('');
+  el('van-extras').innerHTML = '';
+  (van.gastos?.externalidades || []).forEach(x => addExtraRow(x));
+  el('van-error').textContent = '';
+  el('van-save').disabled = false;
+  updateVanTotal();
+  el('van-dialog').showModal();
+  el('van-name').focus();
+}
+
+el('van-add-extra').addEventListener('click', () => {
+  addExtraRow();
+  el('van-extras').lastElementChild.querySelector('.van-cost__desc').focus();
+});
+el('van-extras').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-del-extra]')) return;
+  e.target.closest('.van-cost').remove();
+  updateVanTotal();
+});
+el('van-form').addEventListener('input', updateVanTotal);
+el('van-close').addEventListener('click', () => el('van-dialog').close());
+
+el('van-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = el('van-error');
+  const iso = editingVanId ? vans[editingVanId].fecha : opsDate();
+  const conductor = el('van-driver').value.trim();
+  const matched = Object.values(drivers).find(d => d.nombre?.trim().toLowerCase() === conductor.toLowerCase());
+  const basics = buildVanBasics({
+    nombre: el('van-name').value, fecha: iso, conductor, conductorId: matched?.id || null,
+    reservaIds: [...el('van-trips').querySelectorAll('input:checked')].map(i => i.value),
+  }, Object.values(vans), editingVanId);
+  if (!basics.ok) { errEl.textContent = basics.error; return; }
+  const costs = buildVanCosts(readVanCostsForm());
+  if (!costs.ok) { errEl.textContent = costs.error; return; }
+  errEl.textContent = '';
+  const stamp = new Date().toISOString();
+  const actor = window._fbEmail || '';
+  const prev = editingVanId ? vans[editingVanId] : null;
+  const data = {
+    ...basics.value, gastos: costs.value,
+    creadoPor: prev?.creadoPor || actor, creadoEn: prev?.creadoEn || stamp, editadoPor: actor, editadoEn: stamp,
+  };
+  el('van-save').disabled = true;
+  try {
+    await saveVanDoc(editingVanId, data);
+    el('van-dialog').close();
+    renderOperations();
+    toast(`✓ ${data.nombre} guardada`, 'success');
+  } catch (err) {
+    errEl.textContent = 'No se pudo guardar: ' + (err.message || 'intenta de nuevo');
+    el('van-save').disabled = false;
+  }
+});
 
 function openServiceList() {
   const dateInput = el('service-list-date');
