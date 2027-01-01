@@ -1060,9 +1060,6 @@
 
   <!-- Choferes -->
   <main id="view-drivers" class="view" hidden>
-    <div class="view-header">
-      <h2>Choferes</h2>
-    </div>
     <form id="add-driver-form" class="add-driver-form" novalidate>
       <input type="text" id="driver-name-input" placeholder="Nombre del chofer" required>
       <input type="tel" id="driver-phone-input" placeholder="+56 9 1234 5678">
@@ -1104,7 +1101,7 @@
   <!-- Estadísticas -->
   <main id="view-stats" class="view" hidden>
     <div class="view-header">
-      <h2>Estadísticas</h2>
+      <h2>Embudo y conversión</h2>
       <button class="btn-secondary" id="btn-refresh-stats">↻ Actualizar</button>
     </div>
     <div id="stats-loading" class="loading-center"><div class="spinner"></div></div>
@@ -3831,7 +3828,7 @@ async function withPeriodData(range, render) {
 }
 
 // ── Tabla de reservas ─────────────────────────────────────────────────────
-const RES_STATUS_PILL = { pending: 'warn', confirmed: 'ok', saldado: 'ok', completed: 'ok', cancelled: 'danger' };
+const RES_STATUS_PILL = { pending: 'warn', confirmed: 'ok', saldado: 'ok', completed: 'muted', cancelled: 'danger' };
 let resTableBar = null;
 
 function setReservationsMode(mode) {
@@ -3845,7 +3842,10 @@ function setReservationsMode(mode) {
 }
 document.querySelectorAll('[data-res-mode]').forEach(b => b.addEventListener('click', () => setReservationsMode(b.dataset.resMode)));
 
-const stampCell = (d) => (d instanceof Date ? fmtDateTime(d) : '—');
+/** Fecha corta para la tabla: "01-01 17:37". */
+const stampCell = (d) => (d instanceof Date
+  ? `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  : '—');
 
 function renderReservationsTable() {
   if (!resTableBar) return;
@@ -3865,7 +3865,7 @@ function renderReservationsTable() {
         <td class="res-table__num">${pay.monto === null ? '—' : fmt(pay.monto)}</td>
         <td><span class="pill pill--${RES_STATUS_PILL[r.status] || 'muted'}">${escHtml(statusLabel[r.status] || r.status || '—')}</span></td>
         <td>${escHtml(String(r.codigoDescuento || '').toUpperCase()) || '—'}</td>
-        <td>${sourceLabel(r)}</td>
+        <td>${r.fuente === 'manual' ? 'Admin' : 'Web'}</td>
         <td class="res-table__stamp">${stampCell(r.createdAt)}</td>
         <td class="res-table__stamp">${stampCell(r.updatedAt)}</td>
       </tr>`;

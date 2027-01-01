@@ -125,7 +125,9 @@
   .sidebar__close, .topbar__menu { display: none; }
   .sidebar-overlay { display: none; }
   .app-main { margin-left: var(--sidebar-w); }
-  .view { max-width: 1100px; }
+  .view { padding: var(--space-5) var(--space-6); }
+  /* Listas y formularios se leen mejor angostos; tablas y tableros usan el ancho completo */
+  #view-operations, #view-payments, #view-reservations:has(#res-table-mode:not([hidden])) { max-width: 1200px; }
 }
 
 /* ==========================================
@@ -382,7 +384,7 @@
 .data-table tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .data-table tbody tr:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .res-table tbody th { position: sticky; left: 0; background: var(--surface); }
-.res-table__client { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.res-table__client { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .res-table__when { display: block; font-size: .72rem; font-weight: 500; color: var(--gold-b); }
 .res-table__num { font-variant-numeric: tabular-nums; text-align: right; }
 .res-table__muted { color: var(--muted); font-size: .75rem; }
@@ -443,3 +445,28 @@
 .pay-row__amount { grid-column: 3; grid-row: 1; justify-self: end; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .pay-row__amount--missing { font-size: .78rem; font-weight: 600; color: var(--state-warn); }
 @media (max-width: 767px) { .pay-group__totals { flex-basis: 100%; padding-left: 44px; } }
+
+/* ==========================================
+   SECCIÓN: Ajustes de las pantallas existentes
+========================================== */
+:root {
+  color-scheme: dark;            /* calendarios, relojes y barras de scroll en oscuro */
+  --state-paid: #38B2AC;         /* saldada: pagada completa, verde azulado */
+  --state-done: #A0AEC0;         /* realizada: ya no requiere acción */
+}
+/* Estados de reserva según la guía: verde confirmada, verde azulado saldada, gris realizada */
+.res-group__title--confirmed { color: var(--state-ok); }
+.res-group__title--saldado   { color: var(--state-paid); }
+.res-group__title--completed { color: var(--state-done); }
+.res-card--confirmed { border-left-color: var(--state-ok);   background: linear-gradient(90deg, rgba(72, 187, 120, .07) 0%, transparent 55%); }
+.res-card--saldado   { border-left-color: var(--state-paid); background: linear-gradient(90deg, rgba(56, 178, 172, .07) 0%, transparent 55%); }
+.res-card--completed { border-left-color: var(--state-done); background: linear-gradient(90deg, rgba(160, 174, 192, .06) 0%, transparent 55%); }
+.status-badge--confirmed { background: var(--state-ok-bg); color: var(--state-ok); }
+.status-badge--saldado   { background: rgba(56, 178, 172, .14); color: var(--state-paid); }
+.status-badge--completed { background: rgba(160, 174, 192, .14); color: var(--state-done); }
+.res-card__driver { color: var(--state-info); }
+.stats-funnel { align-items: stretch; }
+.funnel-card { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.view-header h2 { color: var(--text-strong); }
+.res-table th, .res-table td { padding: 10px 12px; }
+.res-table__stamp { min-width: 96px; white-space: normal; }
