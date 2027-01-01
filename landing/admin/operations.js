@@ -79,3 +79,59 @@ export function buildVanBasics(form, allVans, vanId = null) {
     },
   };
 }
+
+/* ==========================================
+   SECCIÓN: Operaciones por chofer
+   El chofer se asigna en la reserva; aquí solo se decide qué van lleva a cada chofer.
+   La van guarda los ids de los viajes (reservaIds) para que Pagos y Flujo de caja no cambien.
+========================================== */
+
+const driverKey = (t) => t.driverId || '';
+
+/**
+ * Reparte el día por chofer.
+ * @returns {{ noDriver: object[], drivers: object[], vans: object[] }}
+ *   drivers: [{ driverId, driverName, trips, van, split }]  (split: sus viajes quedaron en vans distintas)
+ *   vans:    [{ van, drivers: [{ driverId, driverName, trips }], noDriverTrips }]
+ */
+export function groupByDriverDay(trips, vans) {
+  const active = trips.filter((t) => OPERATION_STATUSES.has(t.status)).sort(byTime);
+  const vanOf = (t) => vans.find((v) => (v.reservaIds || []).includes(t.id)) || null;
+  const byDriver = new Map();
+  for (const t of active.filter(driverKey)) {
+    if (!byDriver.has(t.driverId)) byDriver.set(t.driverId, { driverId: t.driverId, driverName: t.driverName || 'Chofer', trips: [] });
+    byDriver.get(t.driverId).trips.push(t);
+  }
+  const drivers = [...byDriver.values()].map((d) => {
+    const driverVans = [...new Set(d.trips.map(vanOf))];
+    return { ...d, van: driverVans.find(Boolean) || null, split: driverVans.length > 1 };
+  }).sort((a, b) => byTime(a.trips[0], b.trips[0]));
+  const vanGroups = [...vans]
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { numeric: true }))
+    .map((van) => ({
+      van,
+      drivers: drivers
+        .map((d) => ({ driverId: d.driverId, driverName: d.driverName, trips: d.trips.filter((t) => vanOf(t) === van) }))
+        .filter((d) => d.trips.length),
+      noDriverTrips: active.filter((t) => !driverKey(t) && vanOf(t) === van),
+    }));
+  return { noDriver: active.filter((t) => !driverKey(t)), drivers, vans: vanGroups };
+}
+
+/**
+ * Cambios en las vans del día para que un chofer vaya en `targetVanId` (null = sin van).
+ * Saca todos sus viajes del día de las otras vans y los suma a la elegida.
+ * @returns {{ id: string, reservaIds: string[] }[]} solo las vans que cambian
+ */
+export function assignDriverToVan(dayVans, dayTrips, driverId, targetVanId) {
+  const ids = new Set(dayTrips.filter((t) => t.driverId === driverId).map((t) => t.id));
+  const changes = [];
+  for (const van of dayVans) {
+    const current = van.reservaIds || [];
+    const kept = current.filter((id) => !ids.has(id));
+    const next = van.id === targetVanId ? [...kept, ...ids] : kept;
+    const same = next.length === current.length && next.every((id) => current.includes(id));
+    if (!same) changes.push({ id: van.id, reservaIds: next });
+  }
+  return changes;
+}

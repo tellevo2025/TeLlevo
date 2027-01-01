@@ -630,3 +630,58 @@ body { background: radial-gradient(1200px 600px at 100% -10%, rgba(27, 58, 107, 
 .pay-date__input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .pay-box__grid > .pay-field { min-width: 0; }
 .pay-field select, .pay-field input { min-width: 0; width: 100%; }
+
+/* ==========================================
+   SECCIÓN: Operaciones por chofer
+========================================== */
+.ops-block__hint { margin-bottom: var(--space-2); font-size: .8rem; color: var(--muted); }
+.op-card__cta { margin-top: 2px; font-size: .78rem; font-weight: 600; color: var(--state-warn); }
+.ops-block[data-block="drivers"] .ops-block__body, .ops-block[data-block="vans"] .ops-block__body { display: grid; gap: var(--space-3); }
+@media (min-width: 1024px) {
+  .ops-block[data-block="drivers"] .ops-block__body, .ops-block[data-block="vans"] .ops-block__body { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .ops-block__body > .ops-block__hint, .ops-block__body > .ops-block__empty { grid-column: 1 / -1; }
+}
+.op-driver {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4);
+  background-image: var(--card); border: 1px solid var(--border-soft); border-left: 3px solid var(--state-info);
+  border-radius: var(--radius); box-shadow: var(--shadow-card);
+}
+.op-driver--in-van { border-left-color: var(--gold); }
+.op-driver__head { display: flex; align-items: center; gap: var(--space-3); }
+.op-driver__avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 38px; height: 38px;
+  background: rgba(201, 168, 76, .12); border: 1px solid var(--gold-line); border-radius: 50%;
+  color: var(--gold); font-weight: 700;
+}
+.op-driver__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.op-driver__name { font-size: 1rem; color: var(--text-strong); overflow-wrap: anywhere; }
+.op-driver__meta { font-size: .76rem; color: var(--muted); }
+.op-driver__trips { list-style: none; display: flex; flex-direction: column; }
+.op-driver__trip {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 2px var(--space-2); width: 100%; min-height: var(--tap);
+  padding: var(--space-2) 0; background: none; border: none; border-top: 1px dashed var(--border-soft);
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.op-driver__trip:hover .op-driver__client, .op-driver__trip:focus-visible .op-driver__client { color: var(--gold); }
+.op-driver__trip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.op-driver__time { grid-row: span 2; font-weight: 700; color: var(--gold-pale); font-variant-numeric: tabular-nums; }
+.op-driver__client { font-size: .9rem; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; transition: color var(--ease); }
+.op-driver__route { font-size: .76rem; color: var(--muted); overflow-wrap: anywhere; }
+.op-driver__van { display: flex; flex-direction: column; gap: 5px; }
+.op-driver__van label { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.op-driver__select {
+  width: 100%; min-height: var(--tap); padding: 0 var(--space-3); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; transition: border-color var(--ease);
+}
+.op-driver__select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px rgba(201, 168, 76, .12); }
+.op-driver--in-van .op-driver__select { border-color: var(--gold-line); color: var(--gold-pale); }
+.op-driver__warn { font-size: .78rem; color: var(--state-warn); }
+.van-card__count { font-size: .8rem; color: var(--muted); }
+.van-card__drivers { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.van-card__chip {
+  display: flex; flex-direction: column; padding: 6px var(--space-3);
+  background: rgba(201, 168, 76, .08); border: 1px solid var(--gold-line); border-radius: var(--radius);
+  font-size: .85rem; font-weight: 600; color: var(--text-strong);
+}
+.van-card__chip small { font-size: .72rem; font-weight: 500; color: var(--muted); }
+.van-card__note { font-size: .78rem; color: var(--state-warn); }

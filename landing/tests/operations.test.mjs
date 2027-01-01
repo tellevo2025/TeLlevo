@@ -40,3 +40,30 @@ test('nombre de van: obligatorio, único por día y sugerido', () => {
 test('valor de los viajes de la van', () => {
   assert.equal(vanTripsValue([{ p: 40000 }, { p: 50000 }, {}], (t) => t.p), 90000);
 });
+
+import { groupByDriverDay, assignDriverToVan } from '../admin/operations.js';
+
+test('el día se agrupa por chofer y cada van muestra sus choferes', () => {
+  const trips = [
+    { id: 't1', status: 'confirmed', hora: '02:00', driverId: 'a', driverName: 'Ana' },
+    { id: 't2', status: 'confirmed', hora: '03:00', driverId: 'a', driverName: 'Ana' },
+    { id: 't3', status: 'pending', hora: '01:00', driverId: 'b', driverName: 'Beto' },
+    { id: 't4', status: 'pending', hora: '04:00' },
+    { id: 't5', status: 'cancelled', hora: '04:00', driverId: 'c' },
+  ];
+  const vans = [{ id: 'v1', nombre: 'Van 1', reservaIds: ['t1', 't2'] }];
+  const g = groupByDriverDay(trips, vans);
+  assert.deepEqual(g.noDriver.map((t) => t.id), ['t4']);
+  assert.deepEqual(g.drivers.map((d) => d.driverId), ['b', 'a']);
+  assert.equal(g.drivers.find((d) => d.driverId === 'a').van.id, 'v1');
+  assert.equal(g.drivers.find((d) => d.driverId === 'b').van, null);
+  assert.deepEqual(g.vans[0].drivers.map((d) => d.driverName), ['Ana']);
+});
+
+test('asignar van a un chofer mueve todos sus viajes del día', () => {
+  const trips = [{ id: 't1', driverId: 'a' }, { id: 't2', driverId: 'a' }, { id: 't3', driverId: 'b' }];
+  const vans = [{ id: 'v1', reservaIds: ['t1', 't3'] }, { id: 'v2', reservaIds: [] }];
+  assert.deepEqual(assignDriverToVan(vans, trips, 'a', 'v2'), [{ id: 'v1', reservaIds: ['t3'] }, { id: 'v2', reservaIds: ['t1', 't2'] }]);
+  assert.deepEqual(assignDriverToVan(vans, trips, 'a', null), [{ id: 'v1', reservaIds: ['t3'] }]);
+  assert.deepEqual(assignDriverToVan([{ id: 'v1', reservaIds: ['t1', 't2'] }], trips, 'a', 'v1'), []);
+});
