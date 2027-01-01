@@ -699,6 +699,10 @@
         <button class="sidebar__item" data-view="codes" data-title="Códigos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/></svg>Códigos</button>
       </div>
       <div class="sidebar__group">
+        <p class="sidebar__label">Finanzas</p>
+        <button class="sidebar__item" data-view="payments" data-title="Pagos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg>Pagos</button>
+      </div>
+      <div class="sidebar__group">
         <p class="sidebar__label">Más</p>
         <button class="sidebar__item" data-view="manual" data-title="Nuevo viaje"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Nuevo viaje</button>
         <button class="sidebar__item" data-view="stats" data-title="Estadísticas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="9"/></svg>Estadísticas</button>
@@ -779,6 +783,25 @@
 
   <!-- Reservas -->
   <main id="view-reservations" class="view">
+    <div class="seg" role="group" aria-label="Vista de reservas">
+      <button type="button" class="seg__btn" data-res-mode="list" aria-pressed="true">Lista</button>
+      <button type="button" class="seg__btn" data-res-mode="table" aria-pressed="false">Tabla por período</button>
+    </div>
+    <div id="res-table-mode" hidden>
+      <div id="res-period"></div>
+      <p class="table-count" id="res-table-count"></p>
+      <div class="table-scroll table-scroll--tall">
+        <table class="data-table res-table">
+          <thead><tr>
+            <th scope="col">Cliente</th><th scope="col">Servicio</th><th scope="col">Cotización</th><th scope="col">Costo est.</th>
+            <th scope="col">Estado</th><th scope="col">Convenio</th><th scope="col">Fuente</th><th scope="col">Creado</th><th scope="col">Actualizado</th>
+          </tr></thead>
+          <tbody id="res-table-body"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Costo est. = pago al chofer ingresado. Convenio = código de descuento.</p>
+    </div>
+    <div id="res-list-mode">
     <div class="status-tabs">
       <button class="status-tab active" data-status="pending">Pendientes <span class="badge" id="badge-pending">0</span></button>
       <button class="status-tab" data-status="confirmed">Confirmadas <span class="badge" id="badge-confirmed">0</span></button>
@@ -870,6 +893,43 @@
     <div id="reservations-list">
       <div class="loading-center"><div class="spinner"></div></div>
     </div>
+    </div>
+  </main>
+
+  <!-- Pagos -->
+  <main id="view-payments" class="view" hidden>
+    <div id="pay-period"></div>
+    <div class="pay-summary" id="pay-summary" aria-live="polite"></div>
+    <div class="pay-toolbar">
+      <div class="seg" role="tablist" aria-label="Tipo de pago">
+        <button type="button" class="seg__btn" role="tab" data-pay-tab="drivers" aria-selected="true">Choferes</button>
+        <button type="button" class="seg__btn" role="tab" data-pay-tab="vans" aria-selected="false">Vans</button>
+      </div>
+      <div class="pay-filters">
+        <label class="sr-only" for="pay-filter-driver">Chofer</label>
+        <select id="pay-filter-driver" class="pay-filter"></select>
+        <label class="sr-only" for="pay-filter-van">Van</label>
+        <select id="pay-filter-van" class="pay-filter"></select>
+        <label class="sr-only" for="pay-filter-status">Estado</label>
+        <select id="pay-filter-status" class="pay-filter">
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="pagado">Pagado</option>
+          <option value="falta">Falta ingresar pago</option>
+        </select>
+      </div>
+      <button type="button" class="btn-download" id="pay-export">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar a Excel
+      </button>
+    </div>
+    <div class="pay-bulk" id="pay-bulk">
+      <span id="pay-bulk-text"></span>
+      <button type="button" class="btn-primary" id="pay-bulk-btn" disabled>Marcar como pagados</button>
+    </div>
+    <div id="pay-drivers"></div>
+    <div id="pay-vans" hidden></div>
+    <p class="table-note">La plataforma solo registra pagos; no hace transferencias.</p>
   </main>
 
   <!-- Ingreso manual -->
@@ -1137,8 +1197,10 @@ import {
 } from '/admin/discount-code.js';
 import {
   PAY_STATUS, PAY_METHOD, MISSING_PAY_LABEL, formatCLP, driverPayOf, hasDriverPay, buildDriverPay, driverPayWarning,
-  VAN_COST_ITEMS, emptyCost, vanCostLines, vanTotal, vanPayState, VAN_PAY_LABEL, buildVanCosts,
+  VAN_COST_ITEMS, emptyCost, vanCostLines, vanTotal, vanPaidTotal, vanPayState, VAN_PAY_LABEL, buildVanCosts,
+  summarizePayments, groupByDriver,
 } from '/admin/payments.js';
+import { PERIOD_MODES, periodRange, shiftPeriod, inRange } from '/admin/period.js';
 import { groupOperations, vanOfTrip, nextVanName, buildVanBasics, vanTripsValue } from '/admin/operations.js';
 
 const GOOGLE_MAPS_KEY = '%%GOOGLE_MAPS_KEY%%';
@@ -1155,6 +1217,8 @@ let currentDateFilter = '';
 let currentCode       = codeKey(new URLSearchParams(location.search).get('codigo'));
 let isEditing         = false;
 let reservations      = {};
+/** Reserva por id: las de la lista o las cargadas por período (tabla y Pagos). */
+const tripById = (id) => reservations[id] || periodTrips[id];
 let drivers           = {};
 let selectedId        = null;
 let unsubReservations = null;
@@ -1278,6 +1342,8 @@ document.querySelectorAll(NAV_SELECTOR).forEach(btn => {
     document.querySelectorAll('#app main.view').forEach(m => { m.hidden = m.id !== `view-${view}`; });
     if (view === 'codes') loadCodeCatalog();
     if (view === 'operations') openOperations();
+    if (view === 'payments') openPayments();
+    if (view === 'reservations' && resTableBar && !el('res-table-mode').hidden) renderReservationsTable();
     if (view === 'stats') loadStats();
     if (view === 'manual') renderManualDriverOptions();
     if (view === 'service-list') openServiceList();
@@ -1404,11 +1470,16 @@ async function dbUpdate(coll, docId, fields) {
     await _ensureFreshToken();
     const stamped = coll === 'reservations' ? { ...fields, updatedBy: window._fbEmail || '', updatedVia: SESSION_ID } : fields;
     await _fsUpdate(coll, docId, stamped, window._fbToken);
+    if (coll === 'reservations' && periodTrips[docId]) periodTrips[docId] = { ...periodTrips[docId], ...stamped, updatedAt: new Date() };
+    if (coll === 'reservations' && !reservations[docId] && periodTrips[docId]) {
+      refreshPeriodViews();
+      if (selectedId === docId && !isEditing) renderDetail(periodTrips[docId]);
+    }
     if (coll === 'reservations' && reservations[docId]) {
       reservations[docId] = { ...reservations[docId], ...stamped, updatedAt: new Date() };
       renderReservations(); updateBadges();
-      if (!el('view-operations').hidden) renderOperations();
-      if (selectedId && reservations[selectedId] && !isEditing) renderDetail(reservations[selectedId]);
+      refreshPeriodViews();
+      if (selectedId && tripById(selectedId) && !isEditing) renderDetail(tripById(selectedId));
     }
     if (coll === 'reservations' && Object.keys(fields).some(key => EXTERNAL_FIELDS.has(key))) queueExternalSync(docId);
     if (coll === 'drivers') { await _loadDrivers(); renderDrivers(); }
@@ -1538,8 +1609,8 @@ function renderAll({ detail = false } = {}) {
   renderReservations(); updateBadges(); renderDrivers(); renderServiceList();
   if (!el('view-service-list').hidden) loadServiceEtas(el('service-list-date').value);
   if (!el('view-codes').hidden) renderCodes();
-  if (!el('view-operations').hidden) renderOperations();
-  if (detail && selectedId && reservations[selectedId] && !isEditing) renderDetail(reservations[selectedId]);
+  refreshPeriodViews();
+  if (detail && selectedId && tripById(selectedId) && !isEditing) renderDetail(tripById(selectedId));
 }
 
 async function _restRefresh() {
@@ -2470,7 +2541,7 @@ function renderReservations() {
 // ── Detail panel ───────────────────────────────────────────────────────────
 function openDetail(id) {
   selectedId = id;
-  renderDetail(reservations[id]);
+  renderDetail(tripById(id));
   el('detail-overlay').classList.add('open');
   el('detail-panel').classList.add('open');
 }
@@ -2911,11 +2982,11 @@ function renderDetail(r) {
 
 // ── Edit form ──────────────────────────────────────────────────────────────
 el('detail-edit-btn').addEventListener('click', () => {
-  if (selectedId && reservations[selectedId]) renderEditForm(reservations[selectedId]);
+  if (selectedId && tripById(selectedId)) renderEditForm(tripById(selectedId));
 });
 
 el('detail-cancel-btn').addEventListener('click', () => {
-  const r = reservations[selectedId];
+  const r = tripById(selectedId);
   if (!r || r.status === 'cancelled') return;
   const warning = driverPayWarning(r, 'cancel');
   if (!confirm(warning ? `${warning}\n\n¿Cancelar esta reserva?` : '¿Cancelar esta reserva?')) return;
@@ -2924,7 +2995,7 @@ el('detail-cancel-btn').addEventListener('click', () => {
 
 // Eliminar borra la reserva para siempre (no pasa por Canceladas): pide confirmación escrita.
 el('detail-delete-btn').addEventListener('click', async () => {
-  const r = reservations[selectedId];
+  const r = tripById(selectedId);
   if (!r) return;
   const payNote = hasDriverPay(r) ? ` También se borrará el pago al chofer registrado (${driverPayOf(r).monto === null ? 'sin monto' : formatCLP(driverPayOf(r).monto)}).` : '';
   const answer = prompt(`Vas a ELIMINAR para siempre la reserva de ${r.nombre || 'este cliente'} (${fmtDate(r.fecha, r.hora)}). No se puede deshacer.${payNote}\n\nSi solo no se hará, usa "Cancelar viaje".\n\nEscribe ELIMINAR para confirmar:`);
@@ -3523,7 +3594,7 @@ el('ops-content').addEventListener('click', async (e) => {
       await _ensureFreshToken();
       await _fsDel(VANS_COLLECTION, van.id, window._fbToken);
       delete vans[van.id];
-      renderOperations();
+      refreshPeriodViews();
       toast(`${van.nombre} quitada`, 'success');
     } catch (err) {
       toast('⚠ No se pudo quitar la van: ' + (err.message || 'intenta de nuevo'), 'error');
@@ -3670,13 +3741,401 @@ el('van-form').addEventListener('submit', async (e) => {
   try {
     await saveVanDoc(editingVanId, data);
     el('van-dialog').close();
-    renderOperations();
+    refreshPeriodViews();
     toast(`✓ ${data.nombre} guardada`, 'success');
   } catch (err) {
     errEl.textContent = 'No se pudo guardar: ' + (err.message || 'intenta de nuevo');
     el('van-save').disabled = false;
   }
 });
+
+// ════════════════════════════════════════════════════════════════════════════
+// PERÍODOS, TABLA DE RESERVAS Y PAGOS
+// ════════════════════════════════════════════════════════════════════════════
+// Las vistas por período cargan los viajes por fecha del servicio, aparte de las
+// últimas 500 reservas que mantiene la lista, para que un mes o un año salgan completos.
+const periodTrips = {};                  // id → viaje cargado por rango de fechas
+const loadedTripRanges = new Set();
+
+async function loadTripsInRange(from, to) {
+  const key = `${from}|${to}`;
+  if (loadedTripRanges.has(key)) return;
+  await _ensureFreshToken();
+  const docs = await _fsQuery({
+    from: [{ collectionId: 'reservations' }],
+    where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: from } } },
+      { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: to } } },
+    ] } },
+  });
+  docs.forEach(d => { periodTrips[d.id] = d; });
+  loadedTripRanges.add(key);
+}
+
+/** Viajes con fecha de servicio dentro del rango (los más frescos ganan). */
+function tripsInRange(range) {
+  const all = { ...periodTrips, ...reservations };
+  return Object.values(all).filter(r => inRange(toISODate(r.fecha), range));
+}
+
+const tripSortKey = (r) => `${toISODate(r.fecha) || ''} ${hasTime(r.hora) ? timeKey(r.hora) : '99:99'}`;
+
+/** Barra Día / Sem / Mes / Año con flechas, calendario y "Hoy". */
+function createPeriodBar(container, { onChange, mode = 'week' }) {
+  const state = { mode, anchor: localToday() };
+  container.classList.add('period-bar');
+  container.innerHTML = `
+    <div class="period-bar__modes" role="group" aria-label="Período">
+      ${Object.entries(PERIOD_MODES).map(([k, label]) =>
+        `<button type="button" class="period-bar__mode" data-mode="${k}" aria-pressed="${k === state.mode}">${label}</button>`).join('')}
+    </div>
+    <div class="day-nav">
+      <button type="button" class="day-nav__arrow" data-shift="-1" aria-label="Período anterior">‹</button>
+      <span class="period-bar__label" aria-live="polite"></span>
+      <button type="button" class="day-nav__arrow" data-shift="1" aria-label="Período siguiente">›</button>
+      <label class="period-bar__cal" title="Elegir fecha">
+        <span class="sr-only">Elegir fecha</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <input type="date" class="period-bar__date">
+      </label>
+      <button type="button" class="day-nav__today" data-today>• Hoy</button>
+    </div>`;
+  const sync = () => {
+    const range = periodRange(state.mode, state.anchor);
+    container.querySelector('.period-bar__label').textContent = range.label;
+    container.querySelector('.period-bar__date').value = state.anchor;
+    container.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+    onChange(range, state);
+  };
+  container.addEventListener('click', (e) => {
+    const modeBtn = e.target.closest('[data-mode]');
+    if (modeBtn) { state.mode = modeBtn.dataset.mode; sync(); return; }
+    const shift = e.target.closest('[data-shift]');
+    if (shift) { state.anchor = shiftPeriod(state.mode, state.anchor, Number(shift.dataset.shift)); sync(); return; }
+    if (e.target.closest('[data-today]')) { state.anchor = localToday(); sync(); }
+  });
+  container.querySelector('.period-bar__date').addEventListener('change', (e) => {
+    if (e.target.value) { state.anchor = e.target.value; sync(); }
+  });
+  return { state, refresh: sync, range: () => periodRange(state.mode, state.anchor) };
+}
+
+async function withPeriodData(range, render) {
+  render();
+  try {
+    await Promise.all([loadTripsInRange(range.from, range.to), loadVans(range.from, range.to)]);
+  } catch (e) {
+    toast('⚠ No se pudieron cargar los datos del período: ' + (e.message || 'intenta de nuevo'), 'error');
+  }
+  render();
+}
+
+// ── Tabla de reservas ─────────────────────────────────────────────────────
+const RES_STATUS_PILL = { pending: 'warn', confirmed: 'ok', saldado: 'ok', completed: 'ok', cancelled: 'danger' };
+let resTableBar = null;
+
+function setReservationsMode(mode) {
+  el('res-list-mode').hidden = mode !== 'list';
+  el('res-table-mode').hidden = mode !== 'table';
+  document.querySelectorAll('[data-res-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.resMode === mode)));
+  if (mode === 'table') {
+    resTableBar ??= createPeriodBar(el('res-period'), { onChange: (range) => withPeriodData(range, renderReservationsTable) });
+    resTableBar.refresh();
+  }
+}
+document.querySelectorAll('[data-res-mode]').forEach(b => b.addEventListener('click', () => setReservationsMode(b.dataset.resMode)));
+
+const stampCell = (d) => (d instanceof Date ? fmtDateTime(d) : '—');
+
+function renderReservationsTable() {
+  if (!resTableBar) return;
+  const range = resTableBar.range();
+  const rows = tripsInRange(range).sort((a, b) => tripSortKey(a).localeCompare(tripSortKey(b)));
+  el('res-table-count').textContent = `${rows.length} reserva${rows.length === 1 ? '' : 's'}`;
+  el('res-table-body').innerHTML = rows.length ? rows.map(r => {
+    const price = tripPrice(r);
+    const pay = driverPayOf(r);
+    const stops = tripStops(r).length;
+    return `
+      <tr tabindex="0" data-open-trip="${escHtml(r.id)}">
+        <th scope="row"><span class="res-table__client">${escHtml(r.nombre || 'Sin nombre')}</span>
+          <span class="res-table__when">${escHtml(fmtDate(r.fecha, r.hora))}</span></th>
+        <td>Chofer${stops ? ` <span class="res-table__muted">+${stops} parada${stops === 1 ? '' : 's'}</span>` : ''}</td>
+        <td class="res-table__num">${price == null ? '—' : fmt(price)}</td>
+        <td class="res-table__num">${pay.monto === null ? '—' : fmt(pay.monto)}</td>
+        <td><span class="pill pill--${RES_STATUS_PILL[r.status] || 'muted'}">${escHtml(statusLabel[r.status] || r.status || '—')}</span></td>
+        <td>${escHtml(String(r.codigoDescuento || '').toUpperCase()) || '—'}</td>
+        <td>${sourceLabel(r)}</td>
+        <td class="res-table__stamp">${stampCell(r.createdAt)}</td>
+        <td class="res-table__stamp">${stampCell(r.updatedAt)}</td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="9" class="res-table__empty">Sin reservas en este período.</td></tr>';
+}
+
+el('res-table-body').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-open-trip]');
+  if (row) openDetail(row.dataset.openTrip);
+});
+el('res-table-body').addEventListener('keydown', (e) => {
+  const row = e.target.closest('[data-open-trip]');
+  if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(row.dataset.openTrip); }
+});
+
+// ── Pagos ─────────────────────────────────────────────────────────────────
+let paymentsBar = null;
+let paymentsTab = 'drivers';
+const selectedPayIds = new Set();
+
+function openPayments() {
+  paymentsBar ??= createPeriodBar(el('pay-period'), { onChange: (range) => withPeriodData(range, renderPayments) });
+  paymentsBar.refresh();
+}
+
+document.querySelectorAll('[data-pay-tab]').forEach(b => b.addEventListener('click', () => {
+  paymentsTab = b.dataset.payTab;
+  document.querySelectorAll('[data-pay-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  renderPayments();
+}));
+['pay-filter-driver', 'pay-filter-van', 'pay-filter-status'].forEach(id => el(id).addEventListener('change', renderPayments));
+
+/** Viajes y vans del período con los filtros aplicados. */
+function filteredPayments() {
+  const range = paymentsBar.range();
+  const periodVans = Object.values(vans).filter(v => inRange(v.fecha, range));
+  const summary = summarizePayments(tripsInRange(range), periodVans);
+  const driverF = el('pay-filter-driver').value;
+  const vanF = el('pay-filter-van').value;
+  const statusF = el('pay-filter-status').value;
+  const vanTrips = vanF ? new Set(vans[vanF]?.reservaIds || []) : null;
+  const trips = summary.trips.filter(t => {
+    const pay = driverPayOf(t);
+    if (driverF && (pay.driverId || t.driverId) !== driverF) return false;
+    if (vanTrips && !vanTrips.has(t.id)) return false;
+    if (statusF === 'falta') return pay.monto === null;
+    if (statusF) return pay.monto !== null && pay.estado === statusF;
+    return true;
+  });
+  const driverName = driverF ? (drivers[driverF]?.nombre || '').trim().toLowerCase() : '';
+  const vanList = periodVans.filter(v => {
+    if (vanF && v.id !== vanF) return false;
+    if (driverF && v.conductorId !== driverF && String(v.conductor || '').trim().toLowerCase() !== driverName) return false;
+    if (statusF === 'falta') return vanPayState(v) === 'sin-gastos';
+    if (statusF === 'pagado') return vanPayState(v) === 'pagado';
+    if (statusF === 'pendiente') return ['pendiente', 'parcial'].includes(vanPayState(v));
+    return true;
+  });
+  return { range, periodVans, trips, vans: vanList, allTrips: summary.trips };
+}
+
+function fillPaymentFilters(allTrips, periodVans) {
+  const keep = (id) => el(id).value;
+  const driverIds = new Map();
+  allTrips.forEach(t => { const p = driverPayOf(t); const id = p.driverId || t.driverId; if (id) driverIds.set(id, p.driverName || t.driverName || drivers[id]?.nombre || 'Chofer'); });
+  const dv = keep('pay-filter-driver');
+  el('pay-filter-driver').innerHTML = '<option value="">Todos los choferes</option>' + [...driverIds]
+    .sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([id, name]) => `<option value="${escHtml(id)}">${escHtml(name)}</option>`).join('');
+  el('pay-filter-driver').value = driverIds.has(dv) ? dv : '';
+  const vv = keep('pay-filter-van');
+  el('pay-filter-van').innerHTML = '<option value="">Todas las vans</option>' + [...periodVans]
+    .sort((a, b) => `${a.fecha}${a.nombre}`.localeCompare(`${b.fecha}${b.nombre}`, 'es', { numeric: true }))
+    .map(v => `<option value="${escHtml(v.id)}">${escHtml(v.nombre)} · ${escHtml(v.fecha.slice(8))}/${escHtml(v.fecha.slice(5, 7))}</option>`).join('');
+  el('pay-filter-van').value = periodVans.some(v => v.id === vv) ? vv : '';
+}
+
+function renderPayments() {
+  if (!paymentsBar) return;
+  const first = filteredPayments();
+  fillPaymentFilters(first.allTrips, first.periodVans);
+  const { trips, vans: vanList } = filteredPayments();
+  const s = summarizePayments(trips, vanList);
+  el('pay-summary').innerHTML = [
+    ['Choferes', fmt(s.driversTotal)], ['Vans', fmt(s.vansTotal)], ['Total', fmt(s.total), 'total'],
+    ['Pagado', fmt(s.paid), 'ok'], ['Pendiente', fmt(s.pending), 'warn'],
+  ].map(([label, value, mod]) => `
+    <div class="pay-stat${mod ? ` pay-stat--${mod}` : ''}"><span class="pay-stat__label">${label}</span><span class="pay-stat__value">${value}</span></div>`).join('')
+    + (s.missing ? `<p class="pay-summary__missing">⚠ ${s.missing} viaje${s.missing === 1 ? '' : 's'} con chofer sin monto ingresado (no suman).</p>` : '');
+
+  [...selectedPayIds].forEach(id => { if (!trips.some(t => t.id === id)) selectedPayIds.delete(id); });
+  el('pay-drivers').hidden = paymentsTab !== 'drivers';
+  el('pay-vans').hidden = paymentsTab !== 'vans';
+  el('pay-bulk').hidden = paymentsTab !== 'drivers';
+  if (paymentsTab === 'drivers') renderPayDrivers(trips); else renderPayVans(vanList);
+  updateBulkBar();
+}
+
+function renderPayDrivers(trips) {
+  const groups = groupByDriver(trips);
+  el('pay-drivers').innerHTML = groups.length ? groups.map(g => {
+    const selectable = g.trips.filter(t => { const p = driverPayOf(t); return p.monto !== null && p.estado !== 'pagado'; });
+    return `
+    <section class="pay-group">
+      <header class="pay-group__head">
+        <label class="pay-group__check">
+          <input type="checkbox" data-select-group="${escHtml(g.driverId)}" ${selectable.length ? '' : 'disabled'}
+            ${selectable.length && selectable.every(t => selectedPayIds.has(t.id)) ? 'checked' : ''}>
+          <span class="sr-only">Seleccionar pagos pendientes de ${escHtml(g.driverName)}</span>
+        </label>
+        <h3 class="pay-group__name">${escHtml(g.driverName)}</h3>
+        <span class="pay-group__totals">Total <strong>${fmt(g.total)}</strong> · Pendiente <strong class="pay-group__pending">${fmt(g.pending)}</strong>${g.missing ? ` · <span class="pay-group__missing">${g.missing} sin monto</span>` : ''}</span>
+      </header>
+      <ul class="pay-rows">
+        ${g.trips.sort((a, b) => tripSortKey(a).localeCompare(tripSortKey(b))).map(t => {
+          const p = driverPayOf(t);
+          const canSelect = p.monto !== null && p.estado !== 'pagado';
+          return `
+          <li class="pay-row">
+            <label class="pay-row__check">
+              <input type="checkbox" data-select-pay="${escHtml(t.id)}" ${canSelect ? '' : 'disabled'} ${selectedPayIds.has(t.id) ? 'checked' : ''}>
+              <span class="sr-only">Seleccionar pago de ${escHtml(t.nombre || 'viaje')}</span>
+            </label>
+            <button type="button" class="pay-row__open" data-open-pay="${escHtml(t.id)}">
+              <span class="pay-row__when">${escHtml(fmtDate(t.fecha, t.hora))}</span>
+              <span class="pay-row__client">${escHtml(t.nombre || 'Sin nombre')}${t.status === 'cancelled' ? ' <span class="pill pill--danger">Cancelada</span>' : ''}</span>
+            </button>
+            <span class="pay-row__amount${p.monto === null ? ' pay-row__amount--missing' : ''}">${p.monto === null ? MISSING_PAY_LABEL : fmt(p.monto)}</span>
+            ${p.monto === null ? '' : payPill(t)}
+          </li>`;
+        }).join('')}
+      </ul>
+    </section>`;
+  }).join('') : '<p class="ops-block__empty">Sin viajes con chofer en este período.</p>';
+}
+
+function renderPayVans(vanList) {
+  const rows = [...vanList].sort((a, b) => `${a.fecha}${a.nombre}`.localeCompare(`${b.fecha}${b.nombre}`, 'es', { numeric: true }));
+  const amount = (line) => (line?.monto === null || line?.monto === undefined ? '—' : fmt(line.monto));
+  el('pay-vans').innerHTML = rows.length ? `
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Van</th><th scope="col">Conductor</th><th scope="col">Chofer van</th>
+          <th scope="col">Bencina</th><th scope="col">TAG</th><th scope="col">Externalidades</th><th scope="col">Total</th><th scope="col">Estado</th></tr></thead>
+        <tbody>${rows.map(v => {
+          const g = v.gastos || {};
+          const extras = (g.externalidades || []);
+          const extrasTotal = extras.reduce((s, x) => s + (Number(x.monto) || 0), 0);
+          const state = vanPayState(v);
+          return `
+          <tr tabindex="0" data-open-van="${escHtml(v.id)}">
+            <td>${escHtml(v.fecha.split('-').reverse().join('-'))}</td>
+            <th scope="row">${escHtml(v.nombre)}</th>
+            <td>${escHtml(v.conductor || '—')}</td>
+            <td class="res-table__num">${amount(g.chofer)}</td>
+            <td class="res-table__num">${amount(g.bencina)}</td>
+            <td class="res-table__num">${amount(g.tag)}</td>
+            <td class="res-table__num" title="${escHtml(extras.map(x => `${x.descripcion}: ${fmt(x.monto)}`).join(' · '))}">${extras.length ? `${fmt(extrasTotal)} <span class="res-table__muted">(${extras.length})</span>` : '—'}</td>
+            <td class="res-table__num"><strong>${fmt(vanTotal(v))}</strong></td>
+            <td><span class="pill pill--${{ 'sin-gastos': 'muted', pendiente: 'warn', parcial: 'warn', pagado: 'ok' }[state]}">${VAN_PAY_LABEL[state]}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>` : '<p class="ops-block__empty">Sin vans en este período.</p>';
+}
+
+function payableSelection() {
+  const { trips } = filteredPayments();
+  return trips.filter(t => selectedPayIds.has(t.id));
+}
+
+function updateBulkBar() {
+  const sel = payableSelection();
+  const total = sel.reduce((s, t) => s + (driverPayOf(t).monto || 0), 0);
+  el('pay-bulk-text').textContent = sel.length ? `${sel.length} seleccionado${sel.length === 1 ? '' : 's'} · ${fmt(total)}` : 'Selecciona pagos pendientes para marcarlos como pagados.';
+  el('pay-bulk-btn').disabled = !sel.length;
+}
+
+el('pay-drivers').addEventListener('change', (e) => {
+  const one = e.target.closest('[data-select-pay]');
+  if (one) { if (one.checked) selectedPayIds.add(one.dataset.selectPay); else selectedPayIds.delete(one.dataset.selectPay); renderPayments(); return; }
+  const group = e.target.closest('[data-select-group]');
+  if (group) {
+    const { trips } = filteredPayments();
+    groupByDriver(trips).find(g => g.driverId === group.dataset.selectGroup)?.trips
+      .filter(t => { const p = driverPayOf(t); return p.monto !== null && p.estado !== 'pagado'; })
+      .forEach(t => (group.checked ? selectedPayIds.add(t.id) : selectedPayIds.delete(t.id)));
+    renderPayments();
+  }
+});
+
+el('pay-drivers').addEventListener('click', (e) => {
+  const open = e.target.closest('[data-open-pay]');
+  if (!open) return;
+  openDetail(open.dataset.openPay);
+  setTimeout(() => el('driver-pay-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+});
+el('pay-vans').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-open-van]');
+  if (row) openVanDialog(row.dataset.openVan);
+});
+el('pay-vans').addEventListener('keydown', (e) => {
+  const row = e.target.closest('[data-open-van]');
+  if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openVanDialog(row.dataset.openVan); }
+});
+
+el('pay-bulk-btn').addEventListener('click', async () => {
+  const sel = payableSelection();
+  if (!sel.length) return;
+  const total = sel.reduce((s, t) => s + (driverPayOf(t).monto || 0), 0);
+  const today = localToday();
+  if (!confirm(`¿Marcar ${sel.length} pago${sel.length === 1 ? '' : 's'} como PAGADO${sel.length === 1 ? '' : 'S'}, por ${fmt(total)} en total, con fecha ${today.split('-').reverse().join('-')}?\n\nSolo se registra: la plataforma no hace transferencias.`)) return;
+  el('pay-bulk-btn').disabled = true;
+  let ok = 0;
+  for (const t of sel) {
+    const p = driverPayOf(t);
+    const built = buildDriverPay({ ...t, driverId: p.driverId || t.driverId, driverName: p.driverName || t.driverName },
+      { monto: String(p.monto), estado: 'pagado', fechaPago: today, medio: p.medio, nota: p.nota }, window._fbEmail || '');
+    if (!built.ok) continue;
+    try {
+      await dbUpdate('reservations', t.id, { pagoChofer: built.value });
+      ok += 1;
+    } catch { /* dbUpdate ya avisó */ }
+  }
+  selectedPayIds.clear();
+  renderPayments();
+  toast(ok === sel.length ? `✓ ${ok} pago${ok === 1 ? '' : 's'} marcado${ok === 1 ? '' : 's'} como pagado${ok === 1 ? '' : 's'}` : `⚠ Se marcaron ${ok} de ${sel.length}. Revisa los que faltan.`, ok === sel.length ? 'success' : 'error');
+});
+
+el('pay-export').addEventListener('click', async () => {
+  const { range, trips, vans: vanList } = filteredPayments();
+  try {
+    const { buildXlsx } = await import('/admin/xlsx-writer.js');
+    let blob;
+    if (paymentsTab === 'drivers') {
+      const columns = [['Fecha', 12], ['Hora', 8], ['Chofer', 22], ['Cliente', 26], ['Monto', 12], ['Estado', 12], ['Fecha de pago', 14],
+        ['Medio', 14], ['Nota', 30], ['Registrado por', 24], ['Editado por', 24], ['Estado reserva', 14], ['ID', 22]].map(([title, width]) => ({ title, width }));
+      const rows = [...trips].sort((a, b) => tripSortKey(a).localeCompare(tripSortKey(b))).map(t => {
+        const p = driverPayOf(t);
+        return [toISODate(t.fecha), hasTime(t.hora) ? timeKey(t.hora) : '', p.driverName || t.driverName || '', t.nombre || '',
+          p.monto === null ? MISSING_PAY_LABEL : p.monto, p.monto === null ? '' : PAY_STATUS[p.estado], p.fechaPago, PAY_METHOD[p.medio] || '',
+          p.nota, p.creadoPor, p.editadoPor, statusLabel[t.status] || t.status || '', t.id];
+      });
+      blob = buildXlsx({ sheetName: 'Pagos choferes', columns, rows });
+    } else {
+      const columns = [['Fecha', 12], ['Van', 12], ['Conductor', 22], ['Chofer van', 12], ['Bencina', 12], ['TAG', 12], ['Externalidades', 14],
+        ['Detalle externalidades', 40], ['Total', 12], ['Pagado', 12], ['Estado', 14], ['Viajes', 8]].map(([title, width]) => ({ title, width }));
+      const num = (line) => (line?.monto === null || line?.monto === undefined ? '' : line.monto);
+      const rows = vanList.map(v => {
+        const g = v.gastos || {};
+        const extras = g.externalidades || [];
+        return [v.fecha, v.nombre, v.conductor || '', num(g.chofer), num(g.bencina), num(g.tag),
+          extras.reduce((s, x) => s + (Number(x.monto) || 0), 0),
+          extras.map(x => `${x.descripcion}: ${x.monto ?? ''}${x.quienPago ? ` (pagó ${x.quienPago})` : ''}`).join(' | '),
+          vanTotal(v), vanPaidTotal(v), VAN_PAY_LABEL[vanPayState(v)], (v.reservaIds || []).length];
+      });
+      blob = buildXlsx({ sheetName: 'Gastos vans', columns, rows });
+    }
+    downloadBlob(blob, `tellevo-pagos-${paymentsTab === 'drivers' ? 'choferes' : 'vans'}-${range.from}_${range.to}.xlsx`);
+  } catch (err) {
+    console.error('Payments export error:', err);
+    toast('⚠ No se pudo generar el Excel. Intenta de nuevo.', 'error');
+  }
+});
+
+/** Vuelve a dibujar las pantallas que dependen de viajes, vans o pagos, si están a la vista. */
+function refreshPeriodViews() {
+  if (!el('view-operations').hidden) renderOperations();
+  if (!el('view-payments').hidden) renderPayments();
+  if (!el('view-reservations').hidden && !el('res-table-mode').hidden) renderReservationsTable();
+}
 
 function openServiceList() {
   const dateInput = el('service-list-date');

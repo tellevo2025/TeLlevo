@@ -343,3 +343,103 @@
 .van-cost__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .van-cost__note { grid-column: 1 / -1; }
 @media (min-width: 768px) { .van-cost__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ==========================================
+   SECCIÓN: Selector de período y pestañas
+========================================== */
+.period-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.period-bar__modes, .seg { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.period-bar__mode, .seg__btn {
+  min-height: 38px; padding: 0 var(--space-4); background: transparent; border: none; border-radius: 8px;
+  color: var(--muted); font-size: .85rem; font-weight: 600; cursor: pointer; transition: background var(--ease), color var(--ease);
+}
+.period-bar__mode:hover, .seg__btn:hover { color: var(--text); }
+.period-bar__mode:focus-visible, .seg__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.period-bar__mode[aria-pressed="true"], .seg__btn[aria-pressed="true"], .seg__btn[aria-selected="true"] { background: var(--gold-pale); color: var(--bg); }
+.period-bar__label { min-width: 0; padding: 0 var(--space-2); font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.period-bar__cal {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--tap); height: var(--tap); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); cursor: pointer;
+}
+.period-bar__cal:focus-within { border-color: var(--gold); color: var(--gold); }
+.period-bar__date { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; color-scheme: dark; }
+#view-reservations > .seg { margin-bottom: var(--space-4); }
+
+/* ==========================================
+   SECCIÓN: Tablas (reservas y vans)
+========================================== */
+.table-scroll { overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); -webkit-overflow-scrolling: touch; }
+.table-scroll--tall { max-height: 70vh; }
+.data-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: .85rem; }
+.data-table th, .data-table td { padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.data-table thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--surface-3);
+  font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-strong);
+}
+.data-table tbody th { font-weight: 600; color: var(--text-strong); }
+.data-table tbody tr { cursor: pointer; transition: background var(--ease); }
+.data-table tbody tr:hover { background: rgba(255, 255, 255, .03); }
+.data-table tbody tr:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.res-table tbody th { position: sticky; left: 0; background: var(--surface); }
+.res-table__client { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.res-table__when { display: block; font-size: .72rem; font-weight: 500; color: var(--gold-b); }
+.res-table__num { font-variant-numeric: tabular-nums; text-align: right; }
+.res-table__muted { color: var(--muted); font-size: .75rem; }
+.res-table__stamp { font-size: .78rem; color: var(--muted); }
+.res-table__empty { padding: var(--space-6) !important; text-align: center !important; color: var(--muted); cursor: default; }
+.table-count { margin-bottom: var(--space-2); font-size: .8rem; color: var(--muted); }
+.table-note { margin-top: var(--space-3); font-size: .75rem; color: var(--muted); }
+
+/* ==========================================
+   SECCIÓN: Pantalla Pagos
+========================================== */
+.pay-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
+.pay-stat { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.pay-stat__label { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pay-stat__value { font-size: 1.2rem; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.pay-stat--total { grid-column: 1 / -1; border-color: var(--gold); box-shadow: 0 0 10px rgba(201, 168, 76, .25); }
+.pay-stat--total .pay-stat__value { color: var(--gold); font-size: 1.5rem; }
+.pay-stat--ok .pay-stat__value { color: var(--state-ok); }
+.pay-stat--warn .pay-stat__value { color: var(--state-warn); }
+.pay-summary__missing { grid-column: 1 / -1; font-size: .8rem; color: var(--state-warn); }
+@media (min-width: 768px) {
+  .pay-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pay-stat--total { grid-column: auto; }
+}
+.pay-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.pay-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1; }
+.pay-filter {
+  flex: 1 1 150px; min-height: var(--tap); padding: 0 var(--space-3); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font: inherit; font-size: 16px;
+}
+.pay-filter:focus { border-color: var(--gold); outline: none; }
+.pay-toolbar .btn-download { min-height: var(--tap); }
+@media (max-width: 767px) { .pay-toolbar > .seg, .pay-toolbar .btn-download { width: 100%; justify-content: center; } .pay-toolbar .seg__btn { flex: 1; } }
+.pay-bulk {
+  position: sticky; top: calc(var(--topbar-h) + var(--space-2)); z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4);
+  background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); font-size: .85rem; color: var(--text);
+}
+.pay-bulk .btn-primary { min-height: var(--tap); }
+.pay-group { margin-bottom: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.pay-group__head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); background: var(--surface-2); }
+.pay-group__name { flex: 1; font-size: 1rem; font-weight: 700; color: var(--state-info); }
+.pay-group__totals { font-size: .8rem; color: var(--muted); }
+.pay-group__totals strong { color: var(--text-strong); }
+.pay-group__totals .pay-group__pending { color: var(--state-warn); }
+.pay-group__missing { color: var(--state-warn); }
+.pay-group__check, .pay-row__check { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: var(--tap); cursor: pointer; }
+.pay-group__check input, .pay-row__check input { width: 20px; height: 20px; accent-color: var(--gold); }
+.pay-rows { list-style: none; }
+.pay-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border-soft); }
+.pay-row > .pill { grid-column: 3; justify-self: end; }
+.pay-row__open { display: flex; flex-direction: column; gap: 2px; min-height: var(--tap); justify-content: center; padding: 0; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pay-row__open:hover .pay-row__client, .pay-row__open:focus-visible .pay-row__client { color: var(--gold); text-decoration: underline; }
+.pay-row__open:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pay-row__when { font-size: .75rem; color: var(--gold-b); }
+.pay-row__client { font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.pay-row__amount { grid-column: 3; grid-row: 1; justify-self: end; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.pay-row__amount--missing { font-size: .78rem; font-weight: 600; color: var(--state-warn); }
+@media (max-width: 767px) { .pay-group__totals { flex-basis: 100%; padding-left: 44px; } }
